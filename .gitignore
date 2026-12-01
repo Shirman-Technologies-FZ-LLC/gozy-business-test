@@ -146,3 +146,4 @@ vite.config.ts.timestamp-*
 
 # Gozy Business
 .expo/
+dist-test/

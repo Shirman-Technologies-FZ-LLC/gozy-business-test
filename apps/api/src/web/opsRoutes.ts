@@ -40,7 +40,7 @@ const part = (v: unknown): Part => (v === 'morning' || v === 'evening' ? v : 'bo
 // No key lives in the browser. The page sends the Supabase session of the person
 // who is logged in ("Authorization: Bearer <token>"); Supabase itself checks the
 // token and answers is_ops() for that person — the same rule the pages' data uses.
-const CC_ORIGINS = ['https://www.gozy.pro', 'https://gozy.pro', 'https://d3obabtj8241mw.cloudfront.net', 'https://business-test.gozy.pro', 'http://localhost:5173', 'http://127.0.0.1:5173']   // + Business TEST Command Center (1 Dec 2026)
+const CC_ORIGINS = ['https://www.gozy.pro', 'https://gozy.pro', 'https://d3obabtj8241mw.cloudfront.net', 'https://business-test.gozy.pro', 'https://regal-fenglisu-57c7d2.netlify.app', 'http://localhost:5173', 'http://127.0.0.1:5173']   // + Business TEST Command Center (1 Dec 2026)
 const loginCache = new Map<string, { until: number; who: string | null }>()
 // A brake: after 30 refused logins in a minute, nobody new is checked until the minute is over.
 let refused = { minute: 0, n: 0 }
