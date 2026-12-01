@@ -1,12 +1,12 @@
-# GOZY BUSINESS — branch test → Business TEST server · branch main → Business LIVE server. Never touches Gozy.
+# GOZY BUSINESS — repo gozy-business-test → TEST server · repo gozy-business → LIVE server (branch main only). Never touches Gozy.
 name: Deploy Gozy Business
 on:
   push:
-    branches: [main, test]
+    branches: [main]
     paths-ignore: ['command-center/**', 'driver-app/**', 'README.md']   # these do not change the server
   workflow_dispatch:
 concurrency:
-  group: deploy-${{ github.ref_name }}
+  group: deploy-${{ github.repository }}
 env:
   AWS_REGION: eu-central-1
   ECS_CLUSTER: gozy-prod
@@ -15,13 +15,14 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Pick environment
+      - name: Pick server by repo
         id: pick
         run: |
-          case "${GITHUB_REF_NAME}" in
-            main) echo "svc=gozy-business-api"      >> $GITHUB_OUTPUT; echo "tag=live" >> $GITHUB_OUTPUT ;;
-            test) echo "svc=gozy-business-api-test" >> $GITHUB_OUTPUT; echo "tag=test" >> $GITHUB_OUTPUT ;;
-            *) echo "Only main (live) and test deploy."; exit 1 ;;
+          [ "${GITHUB_REF_NAME}" = "main" ] || { echo "Only branch main deploys."; exit 1; }
+          case "${GITHUB_REPOSITORY##*/}" in
+            gozy-business)      echo "svc=gozy-business-api"      >> $GITHUB_OUTPUT; echo "tag=live" >> $GITHUB_OUTPUT ;;
+            gozy-business-test) echo "svc=gozy-business-api-test" >> $GITHUB_OUTPUT; echo "tag=test" >> $GITHUB_OUTPUT ;;
+            *) echo "Unknown repo — nothing deployed."; exit 1 ;;
           esac
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4.0.2
