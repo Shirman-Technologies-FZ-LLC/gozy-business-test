@@ -1,0 +1,94 @@
+{
+  "expo": {
+    "name": "Gozy Driver",
+    "slug": "gozy-driver",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0E1F22",
+    "splash": {
+      "image": "./assets/gozy-mark-rounded.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0E1F22"
+    },
+    "android": {
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1F7A82"
+      },
+      "package": "ai.gozy.driver",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.VIBRATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ai.gozy.driver",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Gozy needs your location to navigate to pickups and track your ride.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Gozy needs your location in the background to track active rides for subscribers.",
+        "NSLocationAlwaysUsageDescription": "Gozy needs your location in the background to track active rides for subscribers.",
+        "UIBackgroundModes": [
+          "location",
+          "fetch",
+          "location",
+          "fetch"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-camera",
+      "expo-image-picker",
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Gozy needs microphone access for ride audio features."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#1F7A82",
+          "sounds": ["./assets/sounds/gozy_offer.wav", "./assets/sounds/gozy_offer_remind.wav", "./assets/sounds/gozy_route.wav"]
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Gozy needs your location to navigate to pickups and track active rides.",
+          "locationAlwaysPermission": "Gozy needs background location to track active rides for subscribers.",
+          "locationWhenInUsePermission": "Gozy needs your location to navigate to pickups.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ]
+    ],
+    "scheme": "gozy-driver",
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "6f95b933-6de0-4eea-9f80-bf526bf9e5da"
+      }
+    }
+  }
+}

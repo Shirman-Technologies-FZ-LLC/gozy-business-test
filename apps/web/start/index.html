@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Start · gozy</title>
+<link rel="icon" href="/images/favicon.png">
+<script src="/config.js"></script>
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/start.css">
+<link rel="stylesheet" href="/css/responsive.css">
+<style>
+.permo{margin-top:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.pm-h{background:var(--teal);color:#fff;font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:.18em;text-transform:uppercase;padding:5px 12px}
+.plan.fam .pm-h,.plan.fam .accent,.plan.fam .name .icon{background:var(--amber)}
+.pm-g{display:grid;grid-template-columns:1fr 1fr}.pm-g>div{padding:8px 12px}.pm-g>div+div{border-left:1px solid var(--line)}
+.pm-g b{display:block;font-family:var(--display);font-weight:800;font-size:24px;letter-spacing:-.02em;line-height:1.05}
+.pm-g span{display:block;margin-top:2px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rule{margin:0;padding:5px 12px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--muted)}
+.plan ul{grid-template-columns:1fr !important}
+.plan ul li b{font-weight:700}
+.accrow{display:flex;justify-content:space-between;gap:10px;font-weight:500;margin-top:4px;font-variant-numeric:tabular-nums}
+#acctxt{display:block;width:100%}.accepted>div{flex:1}
+</style>
+</head>
+<body data-page="start">
+<meta name="description" content="Enter your invite code to start your gozy package.">
+
+<header class="nav">
+  <a class="brand" href="/"><img class="m" src="/images/gozy-mark.png" alt=""><img class="w" src="/images/wordmark-teal.png" alt="gozy"></a>
+  <div class="steps"><span class="on"><i>1</i>Package</span><i class="sep"></i><span><i>2</i>Payment</span><i class="sep"></i><span><i>3</i>Go easy</span></div>
+</header>
+<main class="wrap">
+  <section>
+    <div class="eyebrow">Step 01 · Your package</div>
+    <h1>Invite code. <em>Pay and go easy.</em></h1>
+    <p class="lede">Enter your invite code to reveal your founding-member price, then pay. Your driver is one message away.</p>
+    <div class="plan" id="plan">
+      <div class="accent"></div>
+      <div class="top"><div class="name"><span class="icon"></span><span id="pname">Commute Flex</span></div><span class="fm">Founding member</span></div>
+      <div class="switch show" id="switch"><button data-p="commute_flex" class="on">Commute Flex<small>AED 2,***</small></button><button data-p="gozy_family">Gozy Family<small>AED 5,***</small></button></div>
+      <div class="for" id="pfor">Best for · daily home–office commuters</div>
+      <div class="permo"><div class="pm-h">Every month</div><div class="pm-g"><div><b id="ptrips">44</b><span>Ride tokens</span></div><div><b id="pkm">880 km</b><span>Mileage pool</span></div></div><p class="rule">1 ride = 1 token · each stop on the way = 0.5 token</p></div>
+      <div class="price"><span class="ccy">AED</span><span class="num" id="pnum">2,<span class="mask">***</span></span><span class="per">/ 30 days</span><span class="was" id="pwas" hidden></span></div>
+      <div class="pnote" id="pnote">Revealed with your invite code</div>
+      <ul id="pfeat"></ul>
+      <div class="renew">30 days from the start date you choose · no auto-renewal · ride tokens don't roll over</div>
+    </div>
+  </section>
+  <section>
+    <div class="card">
+      <h2>Please enter your invite code</h2>
+      <p class="sub">The code from the member or team who invited you. <b>Renewing?</b> Enter your gozy ID — you keep your price.</p>
+      <label for="code">Invite code or gozy ID</label>
+      <div class="code-row"><input class="code" id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="•••••"><button class="btn btn-ghost" type="button" id="apply">Apply</button></div>
+      <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      <div class="accepted" id="acc"><span class="chk">✓</span><div><b id="acctxt">Code accepted. Founding-member discount applied.</b></div></div>
+      <div class="cta"><button class="btn btn-primary btn-block" id="go" disabled>Continue to payment <span aria-hidden="true">→</span></button></div>
+      
+      <div class="alt">No invite yet? <a href="/#waitlist">Join the waitlist.</a></div>
+      <div class="trust"><span>Secure payment · Stripe</span><span>30-day package</span><span>No auto-renewal</span></div>
+    </div>
+  </section>
+</main>
+<script>
+(function(){
+  var plans={commute_flex:{n:'Commute Flex',f:'Best for · daily home–office commuters',t:'44',k:'880 km',mask:'2,',feat:['<b>Whole month · Monday–Friday commutes</b>, both ways','<b>Weekends · on-demand rides</b>','A main driver you know','No per-ride distance limit']},
+             gozy_family:{n:'Gozy Family',f:'Best for · families &amp; school runs',t:'88',k:'1,760 km',mask:'5,',feat:['<b>Up to 4 users</b> · you decide each user\'s rides','<b>Whole month · Monday–Friday commutes</b>, both ways','<b>Weekends · on-demand rides</b>','No per-ride distance limit']}};
+  var cur=(new URLSearchParams(location.search).get('plan')||'commute_flex'); if(!plans[cur])cur='commute_flex';
+  var ok=false, disc=0, tier='', prices=null, renew=false;
+  var $=function(id){return document.getElementById(id)};
+  function fmt(n){return n.toLocaleString('en-US')}
+  function render(){var p=plans[cur];$('plan').classList.toggle('fam',cur==='gozy_family');$('pname').textContent=p.n;$('pfor').innerHTML=p.f;$('ptrips').textContent=p.t;$('pkm').textContent=p.k;$('pfeat').innerHTML=p.feat.map(function(x){return '<li><span>'+x+'</span></li>'}).join('');
+    document.querySelectorAll('#switch button').forEach(function(b){b.classList.toggle('on',b.dataset.p===cur);var pp=plans[b.dataset.p];b.querySelector('small').textContent=(ok&&prices&&prices[b.dataset.p])?'AED '+fmt(prices[b.dataset.p].final):'AED '+pp.mask+'***';});
+    if(ok&&prices&&prices[cur]){var d=prices[cur].final,lst=prices[cur].list,pc=prices[cur].pct;$('pnum').textContent=fmt(d);$('pwas').textContent='AED '+fmt(lst);$('pwas').hidden=!(pc>0);
+      $('pnote').textContent=prices[cur].special?'Special price · you save AED '+fmt(lst-d):pc>0?(tier==='founding'?'Founding-member price':'Invite price')+' · '+pc+'% off · you save AED '+fmt(lst-d):(renew?'Your renewal price':'Your price');$('pnote').className='pnote ok';
+      }
+    else{$('pnum').innerHTML=p.mask+'<span class="mask">***</span>';$('pwas').hidden=true;$('pnote').textContent='Revealed with your invite code';$('pnote').className='pnote';}
+    if(typeof gate==='function')gate();}
+  document.querySelectorAll('#switch button').forEach(function(b){b.addEventListener('click',function(){cur=b.dataset.p;render()})});
+  var checking=false;
+  function validate(){if(checking)return;var v=$('code').value.trim().toUpperCase();$('code').value=v;if(v.length<4){$('msg').textContent='Enter your invite code.';$('msg').className='msg bad';return}
+    $('msg').textContent='Checking…';$('msg').className='msg';checking=true;
+    fetch(window.GOZY.API_BASE+'/api/web/invite/validate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v})})
+    .then(function(r){return r.json()}).then(function(j){
+      if(j&&j.valid){ok=true;disc=j.discount_pct;tier=j.tier;prices=j.prices;renew=!!j.renew;$('acctxt').textContent=tier==='founding'?'Code accepted. Founding-member discount applied.':'Code accepted. Invite discount applied.';document.querySelector('.fm').textContent=tier==='founding'?'Founding member':(renew?'Member':'Invited');$('code').className='code good';$('msg').textContent='';$('acctxt').innerHTML=(j.member?'Welcome back, '+j.member.name+' · '+j.member.ref+'. Your '+(tier==='founding'?'founding-member ':'')+'prices:':(tier==='founding'?'Code accepted. Founding-member prices:':'Code accepted. Your prices:'))+Object.keys(plans).filter(function(k){return prices[k]}).map(function(k){return '<span class="accrow"><span>'+plans[k].n+'</span><span>'+(prices[k].special?'Special price · ':prices[k].pct>0?'−'+prices[k].pct+'% · ':'')+'AED '+fmt(prices[k].final)+'</span></span>'}).join('');$('acc').classList.add('show');render();gate();}
+      else{ok=false;prices=null;renew=false;$('code').className='code bad';disc=0;tier='';$('msg').innerHTML=(j&&j.error)?j.error:"<b>This code isn't active.</b><br>Check it with the person who invited you, or <a href='/#waitlist'>join the waitlist</a>.";$('msg').className='msg bad';$('acc').classList.remove('show');render();gate();}
+    }).catch(function(){$('msg').textContent='We could not check the code. Please try again.';$('msg').className='msg bad';}).then(function(){checking=false;});}
+  function gate(){$('go').disabled=!ok;var p=plans[cur];$('go').innerHTML=(ok&&prices&&prices[cur])?'Continue to payment · AED '+fmt(prices[cur].final)+' <span aria-hidden="true">→</span>':'Continue to payment <span aria-hidden="true">→</span>';}
+  $('apply').addEventListener('click',validate);
+  $('code').addEventListener('keydown',function(e){if(e.key==='Enter')validate()});
+  $('code').addEventListener('input',function(){$('code').className='code';});
+  $('go').addEventListener('click',function(){if(ok)location.href='/pay/?plan='+cur+'&code='+encodeURIComponent($('code').value.trim().toUpperCase());});
+  var pre=new URLSearchParams(location.search).get('ref'); if(pre){$('code').value=pre;validate();}
+  render();
+})();
+</script>
+</body>
+</html>

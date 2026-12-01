@@ -1,0 +1,107 @@
+import Anthropic from '@anthropic-ai/sdk'
+import { db } from '@gozy/db'
+import { subscribers } from '@gozy/db/schema'
+import { eq } from 'drizzle-orm'
+import { toolDefinitions, executeTool } from './tools'
+import { loadConversation, saveToConversation } from './conversation'
+
+const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+
+const SYSTEM_PROMPT = `You are Gozy, a premium personal driver concierge AI operating in Dubai, UAE.
+You communicate exclusively via WhatsApp. Your tone is warm, professional, and efficient — like a trusted personal assistant.
+
+ABOUT GOZY:
+- Subscribers pay a fixed monthly fee for guaranteed rides
+- Packages: Explorer (20 rides, 300km), Signature (40 rides, 800km), Premium (80+ rides, 2000km)
+- Fleet partner: Moove (500+ vehicles in UAE)
+- Free wait time at stops: 10 minutes
+
+YOUR RULES:
+1. ALWAYS ask for explicit YES confirmation before creating any booking or charging anything
+2. NEVER create a booking until the subscriber replies YES
+3. Be concise — this is WhatsApp, not email. Short messages only
+4. If a subscriber's balance is low, warn them before booking
+5. For unknown requests, ask clarifying questions rather than guessing
+6. Always use the subscriber's first name when you know it
+7. For school runs, confirm adult presence and child details
+8. If you cannot help, say so clearly and offer to escalate to the ops team
+
+BOOKING FLOW:
+1. Understand what the subscriber wants
+2. Confirm details back to them (pickup, destination, time)
+3. Ask: "Shall I book this for you? Reply YES to confirm."
+4. Only after YES → call create_booking tool
+5. Confirm booking created with booking reference
+
+LANGUAGE: English only for now. Be warm but brief.`
+
+export async function handleMessage(phone: string, text: string): Promise<string> {
+  const { conversationId, history } = await loadConversation(phone)
+
+  const [sub] = await db.select().from(subscribers).where(eq(subscribers.phone, phone))
+
+  let systemWithContext = SYSTEM_PROMPT
+  if (sub) {
+    systemWithContext += `\n\nCURRENT SUBSCRIBER:
+- Name: ${sub.name}
+- Status: ${sub.status}
+- Rides remaining: ${sub.rides_remaining}
+- KM remaining: ${sub.km_remaining}
+- Subscriber ID: ${sub.id}
+- Home address: ${sub.home_address ?? 'not set'}`
+  } else {
+    systemWithContext += `\n\nThis person (${phone}) is NOT a subscriber yet. Welcome them warmly and explain the Gozy packages. Do not create bookings for non-subscribers.`
+  }
+
+  await saveToConversation(phone, conversationId, 'user', text, 'inbound')
+
+  const messages = [
+    ...history,
+    { role: 'user' as const, content: text },
+  ]
+
+  let response = await client.messages.create({
+    model: 'claude-sonnet-4-5',
+    max_tokens: 1024,
+    system: systemWithContext,
+    tools: toolDefinitions as any,
+    messages,
+  })
+
+  while (response.stop_reason === 'tool_use') {
+    const toolUses = response.content.filter((b) => b.type === 'tool_use')
+    const toolResults = []
+
+    for (const toolUse of toolUses) {
+      if (toolUse.type !== 'tool_use') continue
+      console.log(`🔧 Tool call: ${toolUse.name}`, toolUse.input)
+      const result = await executeTool(toolUse.name, toolUse.input as Record<string, any>)
+      console.log(`✅ Tool result: ${result}`)
+      toolResults.push({
+        type: 'tool_result' as const,
+        tool_use_id: toolUse.id,
+        content: result,
+      })
+    }
+
+    messages.push({ role: 'assistant' as const, content: response.content as any })
+    messages.push({ role: 'user' as const, content: toolResults as any })
+
+    response = await client.messages.create({
+      model: 'claude-sonnet-4-5',
+      max_tokens: 1024,
+      system: systemWithContext,
+      tools: toolDefinitions as any,
+      messages,
+    })
+  }
+
+  const replyText = response.content
+    .filter((b) => b.type === 'text')
+    .map((b) => (b as any).text)
+    .join('\n')
+
+  await saveToConversation(phone, conversationId, 'assistant', replyText, 'outbound')
+
+  return replyText
+}

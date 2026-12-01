@@ -1,0 +1,930 @@
+import { db } from '@gozy/db'
+import { subscribers, bookings, stops, drivers, recurring_bookings, ride_resets, subscriber_places, incidents } from '@gozy/db/schema'
+import { eq, and, sql } from 'drizzle-orm'
+import { sendWhatsAppMessage } from './whatsapp'
+import { costConfirmation } from './messages'
+import crypto from 'crypto'
+
+// ─── ADDRESS RESOLUTION CACHE (Supabase-backed) ─────────────
+// Survives ECS restarts and deploys. 24-hour TTL.
+// resolve_addresses → resolves → stores in Supabase → returns cache_id
+// create_booking   → reads from Supabase by cache_id → stores exact addresses
+// AI only passes cache_id — cannot affect what gets stored.
+
+async function getCachedResolution(
+  cache_id: string
+): Promise<Array<{ input: string; resolved: string; place_name?: string }> | null> {
+  try {
+    const rows = await db.execute(sql`
+      SELECT resolved FROM address_resolutions
+      WHERE id = ${cache_id}::uuid
+        AND expires_at > NOW()
+      LIMIT 1
+    `)
+    const row = (rows as any).rows?.[0] ?? (rows as any)[0]
+    if (!row) return null
+    return row.resolved as Array<{ input: string; resolved: string; place_name?: string }>
+  } catch (_) {
+    return null
+  }
+}
+
+async function storeResolution(
+  subscriber_id: string,
+  addresses: Array<{ input: string; resolved: string; place_name?: string }>
+): Promise<string> {
+  const cache_id = crypto.randomUUID()
+  try {
+    await db.execute(sql`
+      INSERT INTO address_resolutions (id, subscriber_id, resolved)
+      VALUES (
+        ${cache_id}::uuid,
+        ${subscriber_id}::uuid,
+        ${JSON.stringify(addresses)}::jsonb
+      )
+    `)
+  } catch (err: any) {
+    // Log but do not throw — cache_id still returned
+    // create_booking will use fallback resolver if cache miss occurs
+    console.error('[address_resolutions] INSERT failed:', err.message)
+  }
+  return cache_id
+}
+
+async function deleteResolution(cache_id: string): Promise<void> {
+  try {
+    await db.execute(sql`DELETE FROM address_resolutions WHERE id = ${cache_id}::uuid`)
+  } catch (_) {}
+}
+
+// ─── DUBAI TIME HELPERS ──────────────────────────────────────
+// Dubai is permanently UTC+4. No DST. No locale dependency.
+
+function getDubaiOffset(): number {
+  return 4 * 60 * 60 * 1000 // 4 hours in ms
+}
+
+function getDubaiDateParts(): { year: number; month: number; day: number } {
+  const dubaiMs = Date.now() + getDubaiOffset()
+  const d = new Date(dubaiMs)
+  return {
+    year:  d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1, // 1-indexed
+    day:   d.getUTCDate(),
+  }
+}
+
+function padTwo(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function getDubaiDateString(): string {
+  // Returns "YYYY-MM-DD" in Dubai local time — no locale dependency
+  const { year, month, day } = getDubaiDateParts()
+  return `${year}-${padTwo(month)}-${padTwo(day)}`
+}
+
+function getTomorrowDubaiDateString(): string {
+  const dubaiMs = Date.now() + getDubaiOffset()
+  const d = new Date(dubaiMs)
+  d.setUTCDate(d.getUTCDate() + 1) // safe: JS handles month/year rollover
+  return `${d.getUTCFullYear()}-${padTwo(d.getUTCMonth() + 1)}-${padTwo(d.getUTCDate())}`
+}
+
+function resolveDubaiDateTime(
+  pickup_date: string,
+  pickup_time: string,
+  relative_minutes?: number,
+): Date {
+  const now = new Date()
+
+  // "relative" mode — subscriber said "in 30 minutes", "in 2 hours" etc.
+  if (pickup_date === 'relative') {
+    if (!relative_minutes || relative_minutes <= 0) {
+      throw new Error('relative_minutes must be a positive number when pickup_date is "relative"')
+    }
+    return new Date(now.getTime() + relative_minutes * 60 * 1000)
+  }
+
+  // Resolve the date string
+  let dateStr: string
+  if (pickup_date === 'today') {
+    dateStr = getDubaiDateString()
+  } else if (pickup_date === 'tomorrow') {
+    dateStr = getTomorrowDubaiDateString()
+  } else {
+    // Explicit YYYY-MM-DD — validate format before using
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(pickup_date)) {
+      throw new Error(`Invalid pickup_date format: "${pickup_date}". Use "today", "tomorrow", "YYYY-MM-DD", or "relative".`)
+    }
+    dateStr = pickup_date
+  }
+
+  // Combine date + time with Dubai +04:00 fixed offset
+  // new Date("2026-05-28T09:00:00+04:00") is correctly parsed by all JS runtimes
+  const [hours, minutes] = pickup_time.split(':').map(Number)
+  if (isNaN(hours) || isNaN(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    throw new Error(`Invalid pickup_time: "${pickup_time}". Use HH:MM in 24-hour Dubai time, e.g. "09:00".`)
+  }
+  const isoString = `${dateStr}T${padTwo(hours)}:${padTwo(minutes)}:00+04:00`
+  return new Date(isoString)
+}
+
+function validateBookingTime(scheduledFor: Date): string | null {
+  const now = new Date()
+  const minTime = new Date(now.getTime() + 29 * 60 * 1000)              // at least 29 min from now
+  const maxTime = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000)  // max 365 days out
+
+  if (isNaN(scheduledFor.getTime())) {
+    return 'Could not compute a valid booking time. Ask the subscriber to confirm the pickup date and time.'
+  }
+  if (scheduledFor <= minTime) {
+    return 'Booking time is in the past or less than 30 minutes away. Ask the subscriber for a valid future time.'
+  }
+  if (scheduledFor > maxTime) {
+    return 'Booking time is more than 365 days in the future. Please confirm the date with the subscriber.'
+  }
+  return null // valid
+}
+// Formats a Date into a friendly Dubai-time label for the pre-booking card,
+// e.g. "Today, 19:00" / "Tomorrow, 07:00" / "Mon 15 Jun, 09:00".
+export function formatDubaiWhenLabel(when: Date): string {
+  const DUBAI_OFFSET = 4 * 60 * 60 * 1000
+  const d = new Date(when.getTime() + DUBAI_OFFSET)
+  const hh = String(d.getUTCHours()).padStart(2, '0')
+  const mm = String(d.getUTCMinutes()).padStart(2, '0')
+  const time = `${hh}:${mm}`
+
+  const nowDubai = new Date(Date.now() + DUBAI_OFFSET)
+  const sameDay = (a: Date, b: Date) =>
+    a.getUTCFullYear() === b.getUTCFullYear() &&
+    a.getUTCMonth() === b.getUTCMonth() &&
+    a.getUTCDate() === b.getUTCDate()
+  const tomorrowDubai = new Date(nowDubai.getTime() + 24 * 60 * 60 * 1000)
+
+  if (sameDay(d, nowDubai)) return `Today, ${time}`
+  if (sameDay(d, tomorrowDubai)) return `Tomorrow, ${time}`
+
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${months[d.getUTCMonth()]}, ${time}`
+}
+
+// ─── SHARED ADDRESS RESOLVER ─────────────────────────────────
+// Used by BOTH resolve_addresses (display) AND create_booking (store).
+// Identical logic guarantees what subscriber sees = what gets stored.
+
+async function resolveAddress(
+  raw:       string,
+  saved:     Array<{ label: string | null; address_text: string | null }>,
+  mapsKey:   string,
+): Promise<{ resolved: string; place_name?: string }> {
+  const n      = raw.toLowerCase().trim()
+  const tokens = n.replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean)
+
+  // Step 1 — exact label match (saved place name = label, e.g. "Home")
+  const exactLabel = saved.find(p => p.label?.toLowerCase() === n)
+  if (exactLabel?.address_text) {
+    return { resolved: exactLabel.address_text, place_name: exactLabel.label ?? undefined }
+  }
+
+  // Step 2 — fuzzy: 60%+ of input tokens found in saved address_text
+  const fuzzy = saved.find(p => {
+    const addrToks = new Set(
+      (p.address_text ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean)
+    )
+    const hits = tokens.filter(t => addrToks.has(t)).length
+    return tokens.length > 0 && hits / tokens.length >= 0.6
+  })
+  // Only use fuzzy match if saved address is MORE specific (longer)
+  if (fuzzy?.address_text && fuzzy.address_text.length > raw.length) {
+    return { resolved: fuzzy.address_text, place_name: fuzzy.label ?? undefined }
+  }
+
+  // Step 3 — Google Places textsearch with Dubai location bias
+  if (mapsKey) {
+    try {
+      // Append Dubai to improve search accuracy for landmarks/malls
+      const queryWithDubai = raw.toLowerCase().includes('dubai') ? raw : `${raw} Dubai`
+      const q   = encodeURIComponent(queryWithDubai)
+      const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${q}&location=25.2048,55.2708&radius=40000&key=${mapsKey}`
+      const res = await fetch(url)
+      const data = await res.json() as {
+        results?: Array<{ formatted_address: string; name: string; types?: string[] }>
+        status:   string
+      }
+
+      // Skip Plus Code results and road/route-only results
+      const isUsableAddress = (r: { formatted_address: string; name?: string; types?: string[] }) => {
+        const addr = r.formatted_address
+        if (!addr) return false
+        if (/^[0-9A-Z]{4}\+/i.test(addr.trim())) return false  // Plus Code
+        if (/^[A-Za-z\s]+ Rd -|^[A-Za-z\s]+ Road -|^[A-Za-z\s]+ St -/i.test(addr)) return false // road-only
+        return true
+      }
+
+      // Prefer results where the name matches what subscriber said
+      const nameTokens = raw.toLowerCase().split(/\s+/).filter(Boolean)
+      const byName = data.results?.find(r =>
+        isUsableAddress(r) &&
+        nameTokens.some(t => r.name?.toLowerCase().includes(t))
+      )
+      const best = byName ?? data.results?.find(r => isUsableAddress(r))
+      if (best?.formatted_address) {
+        // Use Google's short place name as the label ("Burj Khalifa", "The Dubai
+        // Mall"). Omit it only if Google's name is just the address repeated.
+        const gname = (best.name ?? '').trim()
+        const isJustAddress = !gname || gname.toLowerCase() === best.formatted_address.toLowerCase()
+        return { resolved: best.formatted_address, place_name: isJustAddress ? undefined : gname }
+      }
+    } catch (_) {}
+  }
+
+  // Step 4 — return raw input as fallback (no name)
+  return { resolved: raw }
+}
+
+// ─── TOOL DEFINITIONS ────────────────────────────────────────
+
+export const toolDefinitions = [
+  {
+    name: 'check_subscriber_balance',
+    description: 'Check a subscriber ride and km balance',
+    input_schema: { type: 'object', properties: { subscriber_id: { type: 'string' } }, required: ['subscriber_id'] },
+  },
+  {
+    name: 'create_booking',
+    description: 'Create a new booking for a subscriber. Only call this AFTER the subscriber has explicitly confirmed with YES. The server computes the real scheduled time — never pass a raw ISO timestamp. MANDATORY: waypoints must be full street addresses — never just place names. Always call search_place first to resolve any place name (e.g. "Dubai Mall", "home", "JBR") into a full address with coordinates before calling this tool.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        subscriber_id: { type: 'string' },
+        waypoints: { type: 'array', items: { type: 'string' }, description: 'Full street addresses only — e.g. "Dubai Hills Mall, Al Marabea Street, Dubai". Never pass place names without resolving via search_place first.' },
+        slot_code: { type: 'string' },
+        pickup_date: {
+          type: 'string',
+          description: 'The pickup date. Use "today" or "tomorrow" for relative dates. Use "YYYY-MM-DD" for a specific future date (e.g. "2026-06-15"). Use "relative" when subscriber said "in X minutes" — must pair with relative_minutes.',
+        },
+        pickup_time: {
+          type: 'string',
+          description: '24-hour Dubai local time, format HH:MM. E.g. "09:00", "14:30". Required unless pickup_date is "relative".',
+        },
+        relative_minutes: {
+          type: 'number',
+          description: 'Only when pickup_date is "relative". Minutes from now. E.g. 30 for "in 30 minutes", 120 for "in 2 hours".',
+        },
+        scheduled_for: {
+          type: 'string',
+          description: 'Legacy field — use pickup_date + pickup_time instead. Accepted for backward compatibility only.',
+        },
+        cache_id: {
+          type: 'string',
+          description: 'REQUIRED when available. The cache_id returned by resolve_addresses. Guarantees the stored addresses match exactly what the subscriber confirmed. Always pass this instead of waypoints when you have it.',
+        },
+      },
+      required: ['subscriber_id', 'pickup_date'],
+    },
+  },
+  {
+    name: 'cancel_booking',
+    description: 'Cancel an existing booking',
+    input_schema: { type: 'object', properties: { booking_id: { type: 'string' } }, required: ['booking_id'] },
+  },
+  {
+    name: 'check_km_pool',
+    description: 'Check if subscriber has enough km for a trip',
+    input_schema: {
+      type: 'object',
+      properties: { subscriber_id: { type: 'string' }, estimated_km: { type: 'number' } },
+      required: ['subscriber_id', 'estimated_km'],
+    },
+  },
+  {
+    name: 'trigger_topup_prompt',
+    description: 'Send subscriber a top-up prompt via WhatsApp',
+    input_schema: { type: 'object', properties: { subscriber_id: { type: 'string' } }, required: ['subscriber_id'] },
+  },
+  {
+    name: 'send_whatsapp_message',
+    description: 'Send a WhatsApp message to any phone number',
+    input_schema: {
+      type: 'object',
+      properties: { phone: { type: 'string' }, message: { type: 'string' } },
+      required: ['phone', 'message'],
+    },
+  },
+  {
+    name: 'assign_driver',
+    description: 'Assign a driver to a booking',
+    input_schema: {
+      type: 'object',
+      properties: { booking_id: { type: 'string' }, driver_id: { type: 'string' } },
+      required: ['booking_id', 'driver_id'],
+    },
+  },
+  {
+    name: 'get_driver_rating',
+    description: 'Get a driver Gozy rating',
+    input_schema: { type: 'object', properties: { driver_id: { type: 'string' } }, required: ['driver_id'] },
+  },
+  {
+    name: 'log_stop_event',
+    description: 'Log an event for a stop (proximity_detected, stop_confirmed)',
+    input_schema: {
+      type: 'object',
+      properties: { stop_id: { type: 'string' }, event_type: { type: 'string' } },
+      required: ['stop_id', 'event_type'],
+    },
+  },
+  {
+    name: 'trigger_ride_reset',
+    description: 'Trigger a ride reset due to stop breach',
+    input_schema: {
+      type: 'object',
+      properties: { booking_id: { type: 'string' }, stop_id: { type: 'string' } },
+      required: ['booking_id', 'stop_id'],
+    },
+  },
+  {
+    name: 'generate_tracking_link',
+    description: 'Generate a live tracking link for a booking',
+    input_schema: { type: 'object', properties: { booking_id: { type: 'string' } }, required: ['booking_id'] },
+  },
+  {
+    name: 'read_calendar',
+    description: 'Read subscriber calendar events',
+    input_schema: {
+      type: 'object',
+      properties: { subscriber_id: { type: 'string' }, time_window_hours: { type: 'number' } },
+      required: ['subscriber_id', 'time_window_hours'],
+    },
+  },
+  {
+    name: 'schedule_recurring_booking',
+    description: 'Schedule a recurring booking for a subscriber',
+    input_schema: {
+      type: 'object',
+      properties: {
+        subscriber_id: { type: 'string' },
+        slot_code: { type: 'string' },
+        waypoints: { type: 'array', items: { type: 'string' } },
+        recurrence_rule: { type: 'string' },
+      },
+      required: ['subscriber_id', 'waypoints', 'recurrence_rule'],
+    },
+  },
+  {
+    name: 'trigger_moove_dispatch',
+    description: 'Trigger Moove driver dispatch for a booking',
+    input_schema: { type: 'object', properties: { booking_id: { type: 'string' } }, required: ['booking_id'] },
+  },
+  {
+    name: 'get_subscriber_places',
+    description: 'Get all saved places for a subscriber — home, office, gym, etc. Call this before every booking to resolve labels like "home" or "office" into real addresses.',
+    input_schema: {
+      type: 'object',
+      properties: { subscriber_id: { type: 'string' } },
+      required: ['subscriber_id'],
+    },
+  },
+  {
+    name: 'escalate_to_ops',
+    description: 'Escalate an incident to the ops team. Creates an incident record visible instantly on the Ops Command Center dashboard at gozy.pro. Call this for any Tier 2 or Tier 3 situation, or when subscriber uses escalation language.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        subscriber_id: { type: 'string' },
+        booking_id: { type: 'string', description: 'Optional — include if related to a specific booking' },
+        type: { type: 'string', description: 'subscriber / driver / system / capacity' },
+        level: { type: 'number', description: '1=critical (L1), 2=urgent (L2), 3=warning (L3), 4=monitor (L4)' },
+        title: { type: 'string', description: 'One clear line describing the issue e.g. "Driver no-show — Marina 07:30"' },
+      },
+      required: ['subscriber_id', 'type', 'level', 'title'],
+    },
+  },
+  {
+    name: 'search_place',
+    description: 'Search for a place by name using Google Places API. Call this when a subscriber mentions a place name without a full address — e.g. "Dubai Mall", "JBR", "Dubai Airport", "Burj Khalifa". Returns full address and coordinates. Always confirm the result with the subscriber before using it for a booking.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Place name to search for, e.g. "Dubai Mall", "Marina Walk", "DXB airport"' },
+      },
+      required: ['query'],
+    },
+  },
+  {
+    name: 'save_subscriber_place',
+    description: 'Save a new place for a subscriber. Only call this after the subscriber confirms they want to save it. MANDATORY: always call search_place first to get the full address and coordinates — never save a place with just a name. lat and lng are required.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        subscriber_id: { type: 'string' },
+        label: { type: 'string', description: 'Short name the subscriber will use to refer to this place, e.g. home, office, gym' },
+        place_type: { type: 'string', description: 'Category: home / office / gym / mall / restaurant / kids_school / other' },
+        address_text: { type: 'string', description: 'Full address text' },
+        lat: { type: 'number', description: 'Latitude coordinate' },
+        lng: { type: 'number', description: 'Longitude coordinate' },
+      },
+      required: ['subscriber_id', 'label', 'address_text'],
+    },
+  },
+  {
+    name: 'resolve_addresses',
+    description: `Resolve a list of place names or labels into full verified addresses. ALWAYS call this during Step 4 (confirm details) BEFORE asking the subscriber to reply YES. Pass exactly what the subscriber said — labels like "home", "office" or place names like "Dubai Mall", "JBR". For restaurants or venues, always include the area if the subscriber mentioned it (e.g. "Zouzou JBR" not just "Zouzou", "Nobu Dubai Marina" not just "Nobu"). The server checks saved places first, then Google Places. Returns full verified addresses — always show these to the subscriber and ask them to verify the address is correct before confirming YES.`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        subscriber_id: { type: 'string' },
+        places: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'List of place names or labels to resolve, in order: [pickup, ...stops, destination]. E.g. ["home", "Dubai Mall"] or ["JBR Beach", "DIFC"]',
+        },
+      },
+      required: ['subscriber_id', 'places'],
+    },
+  },
+  {
+    name: 'preview_booking',
+    description: 'Send the subscriber a pre-booking confirmation card (branded image + Confirm / Edit / Cancel buttons) INSTEAD of a plain text confirmation. ONLY call this once the pickup, the drop-off, AND the time are all clearly known. If any is vague or missing, keep chatting normally to clarify — do NOT call this tool yet. ALWAYS call resolve_addresses FIRST and pass the cache_id it returns. If resolve_addresses could not resolve everything, do NOT call this tool; ask the subscriber for a clearer address instead. Do NOT write your own confirmation text; this tool builds the card for you. The server computes the real scheduled time from pickup_date + pickup_time. After you call this, do NOT ask the subscriber to reply YES — they will tap the Confirm button on the card.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        subscriber_id: { type: 'string' },
+        cache_id: { type: 'string', description: 'REQUIRED. The cache_id returned by resolve_addresses.' },
+        pickup_date: { type: 'string', description: 'Use "today", "tomorrow", "YYYY-MM-DD", or "relative".' },
+        pickup_time: { type: 'string', description: '24-hour Dubai local time HH:MM, e.g. "09:00".' },
+        relative_minutes: { type: 'number', description: 'Only when pickup_date is "relative". Minutes from now.' },
+      },
+      required: ['subscriber_id', 'cache_id', 'pickup_date'],
+    },
+  }
+]
+
+// ─── TOOL EXECUTOR ───────────────────────────────────────────
+
+export async function executeTool(name: string, input: Record<string, any>, phone?: string): Promise<string> {
+  try {
+    switch (name) {
+      case 'check_subscriber_balance': {
+        const [sub] = await db.select().from(subscribers).where(eq(subscribers.id, input.subscriber_id))
+        if (!sub) return JSON.stringify({ error: 'Subscriber not found' })
+        return JSON.stringify({ rides_remaining: sub.rides_remaining, km_remaining: sub.km_remaining, package_id: sub.package_id })
+      }
+
+      case 'create_booking': {
+        const [sub] = await db.select().from(subscribers).where(eq(subscribers.id, input.subscriber_id))
+        if (!sub) return JSON.stringify({ error: 'Subscriber not found' })
+
+        // Server computes the real UTC timestamp.
+        // Accepts EITHER pickup_date+pickup_time (preferred) OR legacy scheduled_for ISO string.
+        let scheduledFor: Date
+        try {
+          if (input.scheduled_for && !input.pickup_date) {
+            // Legacy format — parse ISO string directly
+            scheduledFor = new Date(input.scheduled_for)
+            if (isNaN(scheduledFor.getTime())) throw new Error('Invalid scheduled_for value')
+          } else {
+            if (input.pickup_date !== 'relative' && !input.pickup_time) {
+              return JSON.stringify({
+                error: 'pickup_time is required. Provide pickup_time in HH:MM 24-hour Dubai time, e.g. "14:00".',
+              })
+            }
+            scheduledFor = resolveDubaiDateTime(
+              input.pickup_date,
+              input.pickup_time ?? '00:00',
+              input.relative_minutes,
+            )
+          }
+        } catch (err: any) {
+          return JSON.stringify({ error: err.message })
+        }
+
+        // Validate: must be in the future, within 365 days
+        const validationError = validateBookingTime(scheduledFor)
+        if (validationError) {
+          return JSON.stringify({ error: validationError })
+        }
+
+        // ── STORE WAYPOINTS — server-side, zero AI dependency ──────
+        // Priority 1: cache_id from resolve_addresses (100% accurate — Google called once)
+        // Priority 2: re-resolve from scratch (fallback if cache expired or missing)
+
+        let structuredWaypoints: Array<{ type: string; address: string }>
+
+        if (input.cache_id) {
+          // Read from cache — exact same addresses subscriber confirmed in WhatsApp
+          const cached = await getCachedResolution(input.cache_id)
+          if (cached) {
+            structuredWaypoints = cached.map((entry, i) => ({
+              type:    i === 0 ? 'pickup' : i === cached.length - 1 ? 'destination' : 'stop',
+              address: entry.resolved,
+            }))
+            await deleteResolution(input.cache_id) // consume — prevents replay
+          } else {
+            return JSON.stringify({ error: 'Address confirmation expired. Please ask the subscriber to confirm the booking details again to get a fresh cache_id.' })
+          }
+        } else {
+          // No cache_id — require resolve_addresses to be called first
+          return JSON.stringify({
+            error: 'cache_id is required. Call resolve_addresses first with the pickup and destination to get a cache_id, then call create_booking with it.',
+          })
+        }
+
+        const tracking_token = crypto.randomUUID()
+        // Compute ride cost in CODE (never AI math):
+        // base 1.0 + 0.5 per intermediate stop. Destination is NOT a stop.
+        const stopCount = structuredWaypoints.filter(w => w.type === 'stop').length
+        const ridesDeclared = 1.0 + (stopCount * 0.5)
+        const [booking] = await db.insert(bookings).values({
+          subscriber_id: input.subscriber_id,
+          waypoints: structuredWaypoints,
+          slot_code: input.slot_code ?? null,
+          scheduled_for: scheduledFor,
+          status: 'scheduled',
+          tracking_token,
+          rides_declared: ridesDeclared.toString(),
+        }).returning()
+
+        // Create stops table rows from the waypoints (type === 'stop').
+        // The driver app reads stops from this table to drive the ride flow
+        // (show each stop, confirm arrival/departure). Billing does NOT use
+        // this table — it counts stops from waypoints at completion.
+        const stopWaypoints = structuredWaypoints.filter(w => w.type === 'stop')
+        if (stopWaypoints.length > 0) {
+          await db.insert(stops).values(
+            stopWaypoints.map((w, i) => ({
+              booking_id: booking.id,
+              sequence:   i + 1,
+              address:    w.address,
+            }))
+          )
+        }
+
+        // Return Dubai-local time so AI can confirm it back to subscriber correctly
+        const dubaiMs = scheduledFor.getTime() + getDubaiOffset()
+        const dubaiD  = new Date(dubaiMs)
+        const dubaiReadable = `${dubaiD.getUTCFullYear()}-${padTwo(dubaiD.getUTCMonth()+1)}-${padTwo(dubaiD.getUTCDate())} ${padTwo(dubaiD.getUTCHours())}:${padTwo(dubaiD.getUTCMinutes())} Dubai time`
+
+        return JSON.stringify({
+          booking_id:           booking.id,
+          status:               booking.status,
+          tracking_token,
+          scheduled_for_dubai:  dubaiReadable,
+          scheduled_for_utc:    scheduledFor.toISOString(),
+          stop_count:           stopCount,
+          rides_declared:       ridesDeclared,
+        })
+      }
+
+      case 'cancel_booking': {
+        await db.update(bookings).set({ status: 'cancelled' }).where(eq(bookings.id, input.booking_id))
+        return JSON.stringify({ success: true, booking_id: input.booking_id })
+      }
+
+      case 'check_km_pool': {
+        const [sub] = await db.select().from(subscribers).where(eq(subscribers.id, input.subscriber_id))
+        if (!sub) return JSON.stringify({ error: 'Subscriber not found' })
+        const sufficient = (sub.km_remaining ?? 0) >= input.estimated_km
+        return JSON.stringify({ sufficient, km_remaining: sub.km_remaining, estimated_km: input.estimated_km })
+      }
+
+      case 'trigger_topup_prompt': {
+        const [sub] = await db.select().from(subscribers).where(eq(subscribers.id, input.subscriber_id))
+        if (!sub) return JSON.stringify({ error: 'Subscriber not found' })
+        await sendWhatsAppMessage(sub.phone, `Hi ${sub.name} 👋 Your Gozy km pool is running low. Reply *TOPUP* to add more km and keep your rides going. 🚗`)
+        return JSON.stringify({ success: true })
+      }
+
+      case 'send_whatsapp_message': {
+        await sendWhatsAppMessage(input.phone, input.message)
+        return JSON.stringify({ success: true })
+      }
+
+      case 'assign_driver': {
+        await db.update(bookings).set({ driver_id: input.driver_id }).where(eq(bookings.id, input.booking_id))
+        return JSON.stringify({ success: true })
+      }
+
+      case 'get_driver_rating': {
+        const [driver] = await db.select().from(drivers).where(eq(drivers.id, input.driver_id))
+        if (!driver) return JSON.stringify({ error: 'Driver not found' })
+        return JSON.stringify({ driver_id: driver.id, gozy_rating: driver.gozy_rating, moove_rating: driver.moove_rating })
+      }
+
+      case 'log_stop_event': {
+        const update: Record<string, any> = {}
+        if (input.event_type === 'proximity_detected') update.proximity_detected_at = new Date()
+        if (input.event_type === 'stop_confirmed') update.stop_confirmed_at = new Date()
+        if (Object.keys(update).length > 0) {
+          await db.update(stops).set(update).where(eq(stops.id, input.stop_id))
+        }
+        return JSON.stringify({ success: true, event_type: input.event_type })
+      }
+
+      case 'trigger_ride_reset': {
+        await db.update(bookings).set({ status: 'reset' }).where(eq(bookings.id, input.booking_id))
+        await db.update(stops).set({ reset_triggered: true }).where(eq(stops.id, input.stop_id))
+        await db.insert(ride_resets).values({
+          original_booking_id: input.booking_id,
+          trigger_type: 'stop_breach',
+        })
+        return JSON.stringify({ success: true })
+      }
+
+      case 'generate_tracking_link': {
+        const [booking] = await db.select().from(bookings).where(eq(bookings.id, input.booking_id))
+        if (!booking) return JSON.stringify({ error: 'Booking not found' })
+        return JSON.stringify({ link: `https://gozy.ai/track/${booking.tracking_token}` })
+      }
+
+      case 'read_calendar': {
+        return JSON.stringify({ message: 'Calendar integration coming in Phase 7' })
+      }
+
+      case 'schedule_recurring_booking': {
+        const [recurring] = await db.insert(recurring_bookings).values({
+          subscriber_id: input.subscriber_id,
+          slot_code: input.slot_code ?? null,
+          waypoints: input.waypoints,
+          recurrence_rule: input.recurrence_rule,
+          is_active: true,
+        }).returning()
+        return JSON.stringify({ success: true, recurring_booking_id: recurring.id })
+      }
+
+      case 'trigger_moove_dispatch': {
+        await db.update(bookings).set({ status: 'confirmed', dispatched_at: new Date() }).where(eq(bookings.id, input.booking_id))
+        return JSON.stringify({ success: true, message: 'Dispatch logged — ops will assign driver manually in Phase 1' })
+      }
+
+      case 'search_place': {
+        const mapsKey = process.env.GOOGLE_MAPS_API_KEY
+        if (!mapsKey) return JSON.stringify({ error: 'Google Maps API key not set' })
+
+        const query = encodeURIComponent(input.query)
+        // locationbias: 40km circle around Dubai city centre (25.2048, 55.2708)
+        const url   = `https://maps.googleapis.com/maps/api/place/findplacefromtext/json?input=${query}&inputtype=textquery&fields=name,formatted_address,geometry&locationbias=circle:40000@25.2048,55.2708&key=${mapsKey}`
+
+        const res  = await fetch(url)
+        const data = await res.json() as {
+          candidates?: Array<{
+            name: string
+            formatted_address: string
+            geometry: { location: { lat: number; lng: number } }
+          }>
+          status: string
+        }
+
+        if (!data.candidates || data.candidates.length === 0) {
+          return JSON.stringify({ found: false, message: 'Place not found — ask subscriber to type the full address' })
+        }
+
+        const place = data.candidates[0]
+        return JSON.stringify({
+          found:    true,
+          address:  place.formatted_address,  // always use this full address in bookings — never use a short name
+          lat:      place.geometry.location.lat,
+          lng:      place.geometry.location.lng,
+        })
+      }
+
+      case 'get_subscriber_places': {
+        const places = await db
+          .select()
+          .from(subscriber_places)
+          .where(eq(subscriber_places.subscriber_id, input.subscriber_id))
+        if (!places.length) return JSON.stringify({ places: [], message: 'No saved places yet' })
+        return JSON.stringify({ places: places.map(p => ({
+          label: p.label,
+          place_type: p.place_type,
+          address_text: p.address_text,
+          lat: p.lat,
+          lng: p.lng,
+          last_used_at: p.last_used_at,
+        }))})
+      }
+
+      case 'escalate_to_ops': {
+        const [incident] = await db.insert(incidents).values({
+          type: input.type,
+          level: input.level,
+          title: input.title,
+          subscriber_id: input.subscriber_id,
+          driver_id: input.driver_id ?? null,
+          booking_id: input.booking_id ?? null,
+          status: 'open',
+        }).returning()
+        return JSON.stringify({ success: true, incident_id: incident.id, message: 'Incident created — ops team notified on dashboard' })
+      }
+
+      case 'save_subscriber_place': {
+        const existing = await db
+          .select()
+          .from(subscriber_places)
+          .where(
+            and(
+              eq(subscriber_places.subscriber_id, input.subscriber_id),
+              eq(subscriber_places.label, input.label.toLowerCase())
+            )
+          )
+        if (existing.length > 0) {
+          await db
+            .update(subscriber_places)
+            .set({
+              address_text: input.address_text,
+              place_type: input.place_type ?? null,
+              lat: input.lat?.toString() ?? null,
+              lng: input.lng?.toString() ?? null,
+              last_used_at: new Date(),
+            })
+            .where(
+              and(
+                eq(subscriber_places.subscriber_id, input.subscriber_id),
+                eq(subscriber_places.label, input.label.toLowerCase())
+              )
+            )
+          return JSON.stringify({ success: true, action: 'updated', label: input.label })
+        }
+        await db.insert(subscriber_places).values({
+          subscriber_id: input.subscriber_id,
+          label: input.label.toLowerCase(),
+          place_type: input.place_type ?? null,
+          address_text: input.address_text,
+          lat: input.lat?.toString() ?? null,
+          lng: input.lng?.toString() ?? null,
+          last_used_at: new Date(),
+        })
+        return JSON.stringify({ success: true, action: 'created', label: input.label })
+      }
+
+      case 'resolve_addresses': {
+        // ── SERVER-SIDE ADDRESS RESOLUTION ───────────────────────
+        // AI passes raw labels/names. Server resolves everything.
+        // Priority: 1) subscriber saved places  2) Google Places API
+
+        const places: string[] = input.places
+        // Guard: never crash on a missing/empty places array.
+        if (!Array.isArray(places) || places.length === 0) {
+          return JSON.stringify({
+            error: 'places is required — provide an array of address strings (pickup, optional stops, destination).',
+          })
+        }
+        const mapsApiKey = process.env.GOOGLE_MAPS_API_KEY ?? ''
+
+        // Load subscriber's saved places once
+        const saved = await db
+          .select()
+          .from(subscriber_places)
+          .where(eq(subscriber_places.subscriber_id, input.subscriber_id))
+
+        async function resolveOne(raw: string): Promise<{
+          input:            string
+          resolved_address: string
+          source:           'saved_place' | 'google_places' | 'unresolved'
+          place_name?:      string
+        }> {
+          // Uses shared resolveAddress — identical logic to create_booking.
+          // Now returns { resolved, place_name } where place_name is the saved
+          // label (Home/Office) or Google's short name (Burj Khalifa), if any.
+          const { resolved, place_name } = await resolveAddress(raw, saved, mapsApiKey)
+          const savedMatch = saved.some(p => p.address_text === resolved)
+          const source: 'saved_place' | 'google_places' | 'unresolved' =
+            resolved === raw ? 'unresolved' :
+            savedMatch ? 'saved_place' : 'google_places'
+          return { input: raw, resolved_address: resolved, source, place_name }
+        }
+
+        const results = await Promise.all(places.map(resolveOne))
+        const allResolved = results.every(r => r.source !== 'unresolved')
+
+        // Store in Supabase — survives ECS restarts, 24hr TTL
+        // AI passes cache_id to create_booking — cannot affect addresses
+        const cache_id = await storeResolution(
+          input.subscriber_id,
+          results.map(r => ({ input: r.input, resolved: r.resolved_address, place_name: r.place_name }))
+        )
+
+        // Build a ready-to-send confirmation message for the subscriber
+        const pickup = results[0]?.resolved_address ?? '?'
+        const destination = results[results.length - 1]?.resolved_address ?? '?'
+        const stops = results.slice(1, -1).map(r => r.resolved_address)
+        const stopLines = stops.length > 0 ? stops.map((s,i) => `Stop ${i+1}: ${s}`).join('\n') + '\n' : ''
+        // Ride cost computed in CODE (never AI math):
+        // base 1.0 + 0.5 per intermediate stop. Destination is NOT a stop.
+        const stopCount = stops.length
+        const rideCost  = 1.0 + (stopCount * 0.5)
+        const costLine  = `\nRide cost: ${rideCost} ${rideCost === 1 ? 'ride' : 'rides'} (base 1.0 + ${stopCount} ${stopCount === 1 ? 'stop' : 'stops'} \u00d7 0.5)`
+        // Code sends the confirmation template directly (zero AI math).
+        // DISABLED — template send broke booking creation (AI looped on
+        // resolve_addresses, never called create_booking; suppression
+        // blinded the safety net). Re-enable only after proper redesign.
+        if (false && phone && allResolved) {
+          try {
+            await sendWhatsAppMessage(phone as string, costConfirmation(pickup, stops, destination))
+            return JSON.stringify({
+              cache_id,
+              __template_sent: true,
+              instruction: `The confirmation (with ride cost) was already sent to the subscriber by the system. Do NOT send any message now. When the subscriber replies YES, call create_booking with cache_id="${cache_id}".`,
+            })
+          } catch (_) { /* send failed — fall through to AI fallback */ }
+        }
+        return JSON.stringify({
+          cache_id,
+          resolved: results,
+          all_resolved: allResolved,
+          display_confirmation: allResolved
+            ? `Pickup: ${pickup}\n${stopLines}Drop-off: ${destination}\n${costLine}\n\nPlease verify these addresses are correct. Reply YES to confirm.`
+            : null,
+          instruction: allResolved
+            ? `IMPORTANT: Show display_confirmation EXACTLY as written above — do not shorten, paraphrase, or recalculate. The ride cost is already computed; do not change it. Then call create_booking with cache_id="${cache_id}" after YES.`
+            : 'Some addresses could not be resolved. Ask the subscriber to provide a more specific address.',
+        })
+      }
+
+      case 'preview_booking': {
+        const cached = await getCachedResolution(input.cache_id)
+        if (!cached || cached.length < 2) {
+          return JSON.stringify({ error: 'cache_id missing or expired, or fewer than 2 addresses. Call resolve_addresses again, then retry preview_booking.' })
+        }
+        if (cached.length > 5) {
+          return JSON.stringify({ error: 'Too many stops for a single card (max 3 intermediate stops). Ask the subscriber to split the trip.' })
+        }
+        let scheduledFor: Date
+        try {
+          scheduledFor = resolveDubaiDateTime(input.pickup_date, input.pickup_time, input.relative_minutes)
+        } catch (e: any) {
+          return JSON.stringify({ error: e.message })
+        }
+        const timeError = validateBookingTime(scheduledFor)
+        if (timeError) return JSON.stringify({ error: timeError })
+
+        const waypoints = cached.map((c, i) => {
+         const type = (i === 0 ? 'origin' : i === cached.length - 1 ? 'destination' : 'stop') as 'origin' | 'stop' | 'destination'
+          return { seq: i, address: c.resolved, lat: 0, lng: 0, type, place_name: c.place_name }
+        })
+        const stopCount = Math.max(0, cached.length - 2)
+        const ridesDeclared = 1.0 + stopCount * 0.5
+
+        const whenLabel = formatDubaiWhenLabel(scheduledFor)
+        const { renderPreBookingCard } = await import('./templates/preBookingCard')
+        let model
+        try {
+          model = renderPreBookingCard({ when_label: whenLabel, waypoints })
+        } catch (e: any) {
+          return JSON.stringify({ error: `Could not build card: ${e.message}` })
+        }
+
+        const [sub] = await db.select({ phone: subscribers.phone }).from(subscribers).where(eq(subscribers.id, input.subscriber_id))
+        if (!sub?.phone) return JSON.stringify({ error: 'Subscriber phone not found' })
+
+        const minutesOut = (scheduledFor.getTime() - Date.now()) / 60000
+        const bookingType = minutesOut <= 90 ? 'on_demand' : 'day_before'
+
+        const { pending_bookings } = await import('@gozy/db/schema')
+        await db.update(pending_bookings)
+          .set({ status: 'superseded' })
+          .where(and(eq(pending_bookings.subscriber_id, input.subscriber_id), eq(pending_bookings.status, 'awaiting_confirmation')))
+
+        const expiresAt = new Date(Date.now() + 10 * 60 * 1000)
+        const [pending] = await db.insert(pending_bookings).values({
+          subscriber_id:  input.subscriber_id,
+          waypoints,
+          scheduled_for:  scheduledFor,
+          when_label:     whenLabel,
+          is_multi_stop:  stopCount > 0,
+          rides_declared: ridesDeclared.toFixed(1),
+          booking_type:   bookingType,
+          cache_id:       input.cache_id,
+          status:         'awaiting_confirmation',
+          expires_at:     expiresAt,
+        }).returning({ id: pending_bookings.id })
+
+        const { renderAndSendPreBookingCard } = await import('./sendPreBookingCard')
+        let messageId: string
+        try {
+          messageId = await renderAndSendPreBookingCard(sub.phone, model)
+        } catch (e: any) {
+          await db.update(pending_bookings).set({ status: 'cancelled' }).where(eq(pending_bookings.id, pending.id))
+          return JSON.stringify({ error: `Could not send card: ${e.message}` })
+        }
+
+        await db.update(pending_bookings).set({ whatsapp_message_id: messageId }).where(eq(pending_bookings.id, pending.id))
+
+        return JSON.stringify({
+          success: true,
+          pending_id: pending.id,
+          __card_sent: true,
+          instruction: 'The pre-booking card was sent with Confirm / Edit / Cancel buttons. Do NOT send any confirmation text now and do NOT ask them to reply YES. Wait for the button tap, which the system handles automatically.',
+        })
+      }
+
+      default:
+        return JSON.stringify({ error: `Unknown tool: ${name}` })
+    }
+  } catch (err: any) {
+    console.error(`❌ executeTool[${name}] crashed:`, err?.stack ?? err)
+    return JSON.stringify({ error: err.message })
+  }
+}

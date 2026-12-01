@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "910196974243",
+    "project_id": "gozy-61f43",
+    "storage_bucket": "gozy-61f43.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:910196974243:android:e588819c3b90694dedd516",
+        "android_client_info": {
+          "package_name": "ai.gozy.driver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD1I3-rjlvYCaJzdS2Z_v_5h9yXVPWeiAM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

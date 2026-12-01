@@ -1,0 +1,25 @@
+{
+  "name": "@gozy/api",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.96.0",
+    "@gozy/db": "workspace:*",
+    "@hono/node-server": "^1.12.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "bullmq": "^5.76.8",
+    "dotenv": "^16.4.5",
+    "drizzle-orm": "^0.41.0",
+    "hono": "^4.4.0",
+    "postgres": "^3.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "tsx": "^4.15.0",
+    "typescript": "^6.0.0"
+  }
+}

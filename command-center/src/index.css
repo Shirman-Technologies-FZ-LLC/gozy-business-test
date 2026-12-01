@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Force light theme — overrides any cached Tailwind JIT output */
+:root {
+  --gozy-bg:       #f8fafc;
+  --gozy-surface:  #ffffff;
+  --gozy-surface2: #f1f5f9;
+  --gozy-border:   #e2e8f0;
+  --gozy-border2:  #cbd5e1;
+  --gozy-teal:     #00a589;
+  --gozy-text:     #0f172a;
+  --gozy-muted:    #334155;
+  --gozy-faint:    #475569;
+  --gozy-ghost:    #64748b;
+}
+
+/* Direct class overrides — these always win */
+.bg-gozy-bg      { background-color: #f8fafc !important; }
+.bg-gozy-surface { background-color: #ffffff !important; }
+.bg-gozy-surface2{ background-color: #f1f5f9 !important; }
+.border-gozy-border  { border-color: #e2e8f0 !important; }
+.border-gozy-border2 { border-color: #cbd5e1 !important; }
+
+/* Text — ensure always readable */
+.text-gozy-text  { color: #0f172a !important; }
+.text-gozy-muted { color: #334155 !important; }
+.text-gozy-faint { color: #475569 !important; }
+.text-gozy-ghost { color: #64748b !important; }
+.text-gozy-teal  { color: #00a589 !important; }
+
+@layer base {
+  * { box-sizing: border-box; }
+  html, body, #root { height: 100%; margin: 0; padding: 0; }
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-family: system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::-webkit-scrollbar        { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track  { background: #f1f5f9; }
+  ::-webkit-scrollbar-thumb  { background: #cbd5e1; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+}
+
+@layer components {
+  .btn-primary  { @apply cursor-pointer border-none font-semibold text-[13px] px-3 py-1.5 rounded-md hover:opacity-90 transition-opacity; background:#00a589; color:white; }
+  .btn-ghost    { @apply cursor-pointer font-medium text-[13px] px-3 py-1.5 rounded-md transition-colors; background:white; color:#334155; border:1px solid #e2e8f0; }
+  .card         { background:white; border:1px solid #e2e8f0; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,0.06); }
+  .section-label { font-size:12px; color:#475569; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; }
+  .input        { background:white; border:1px solid #e2e8f0; border-radius:6px; padding:8px 12px; font-size:14px; color:#0f172a; outline:none; }
+  .input:focus  { border-color:#00a589; }
+}
+
+/* ── Bigger text on every page (AK, 21 Nov 2026 — task 10.1) ─────────────
+   Every small text one step bigger: smallest 11px, normal text 13–14px.
+   To undo: delete this block. */
+#root .text-\[7px\], #root .text-\[8px\], #root .text-\[9px\], #root .text-\[9\.5px\] { font-size: 11px !important; }
+#root .text-\[10px\], #root .text-\[10\.5px\] { font-size: 12px !important; }
+#root .text-\[11px\], #root .text-\[11\.5px\] { font-size: 13px !important; }
+#root .text-\[12px\], #root .text-\[12\.5px\] { font-size: 14px !important; }
+#root .text-\[13px\] { font-size: 15px !important; }
+#root .text-\[14px\] { font-size: 16px !important; }
+#root .text-\[15px\] { font-size: 17px !important; }
+#root .text-xs { font-size: 13px !important; line-height: 1.15rem !important; }
+#root .text-sm { font-size: 15px !important; }
+#root [style*="font-size: 7px"], #root [style*="font-size: 8px"], #root [style*="font-size: 9px"], #root [style*="font-size: 9.5px"] { font-size: 11px !important; }
+#root [style*="font-size: 10px"], #root [style*="font-size: 10.5px"] { font-size: 12px !important; }
+#root [style*="font-size: 11px"], #root [style*="font-size: 11.5px"] { font-size: 13px !important; }
+#root [style*="font-size: 12px"], #root [style*="font-size: 12.5px"] { font-size: 14px !important; }
+#root [style*="font-size: 13px"], #root [style*="font-size: 13.5px"] { font-size: 15px !important; }

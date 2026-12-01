@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ride Rules · gozy</title>
+<meta name="description" content="How your gozy commute works, how ride tokens are counted, waiting time, skipping and cancelling, and top-ups.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://gozy.ai/ride-rules/"><meta property="og:title" content="Ride Rules · gozy"><meta property="og:description" content="How your gozy commute works, how ride tokens are counted, waiting time, skipping and cancelling, and top-ups."><meta property="og:image" content="https://gozy.ai/images/og-gozy.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/images/favicon.png">
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/terms.css">
+<link rel="stylesheet" href="/css/responsive.css">
+<link rel="stylesheet" href="/css/legal-extra.css">
+<script src="/js/responsive.js" defer></script>
+<style>
+:root{
+  --teal:#1F7A82; --deep:#0F4A50; --ink:#0E1F22; --muted:#5C6F72;
+  --line:#D8E0E0; --bg:#EEF2F2; --card:#FFF; --mint:#E2EEEC;
+  --gold:#B5813C; --green:#2E7D5B; --sand:#FBF7EF;
+  --wa:#E7DED3; --wa-out:#DCF8C6;
+}
+*{box-sizing:border-box}
+body.tr{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"DM Sans",-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+  font-size:15.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.tr h1,.tr h2,.tr h3{font-family:"Manrope","DM Sans",Arial,sans-serif;letter-spacing:-.015em;margin:0}
+
+/* header + animated demo */
+.top{margin-top:0;background:var(--deep);color:#fff;padding:clamp(26px,5vw,46px) clamp(20px,5vw,56px) clamp(30px,5vw,46px)}
+.top .mark{display:none;font-family:"Manrope",Arial,sans-serif;font-weight:800;font-size:26px;letter-spacing:-.03em;margin-bottom:20px}
+.top h1{font-size:clamp(29px,6vw,42px);font-weight:800;line-height:1.05}
+.top p{margin:11px 0 0;max-width:52ch;color:#BFD6D8;font-size:16px}
+
+.demo{max-width:620px;margin:26px auto 0;background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:16px 18px}
+.demo .lbl{font-size:11px;letter-spacing:.1em;color:#8FB6BA;margin-bottom:11px}
+.demo .cmd{font-family:"Manrope",Arial,sans-serif;font-weight:700;
+  font-size:clamp(15px,3.2vw,20px);color:#fff;white-space:nowrap;overflow:hidden;
+  border-right:2px solid #6FB3B8;width:0;
+  animation:type 5s steps(34) .6s infinite, caret .8s step-end infinite}
+@keyframes type{0%{width:0}40%{width:34ch}88%{width:34ch}100%{width:0}}
+@keyframes caret{50%{border-color:transparent}}
+.demo .reply{margin-top:12px;font-size:14px;color:#BFD6D8;opacity:0;animation:fade 5s ease .6s infinite}
+@keyframes fade{0%,44%{opacity:0;transform:translateY(4px)}54%,86%{opacity:1;transform:none}100%{opacity:0}}
+.demo .reply b{color:#fff;font-weight:600}
+@media (prefers-reduced-motion:reduce){
+  .demo .cmd{animation:none;width:auto;white-space:normal;border-right:0}
+  .demo .reply{animation:none;opacity:1}
+}
+
+.trwrap{max-width:900px;margin:0 auto;padding:clamp(22px,4vw,38px) clamp(16px,4vw,24px) 70px}
+.tr section{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:clamp(20px,3.4vw,30px);margin-bottom:16px}
+.tr section>h2{font-size:21px;font-weight:800;margin-bottom:6px}
+.tr h3{font-size:16px;font-weight:700;margin:24px 0 8px}
+.lede{color:var(--muted);margin:0 0 18px;max-width:64ch}
+.tr p{margin:0 0 12px}.tr p:last-child{margin-bottom:0}
+
+.quick{background:var(--mint);border-color:#BFD6D8}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:13px;margin-top:4px}
+.fact{background:var(--card);border-radius:10px;padding:14px 15px}
+.fact b{display:block;font-family:"Manrope",Arial,sans-serif;font-size:23px;
+  font-weight:800;color:var(--deep);line-height:1.1;letter-spacing:-.02em}
+.fact span{display:block;font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.4}
+
+.tr table{width:100%;border-collapse:collapse;font-size:14.5px}
+.tr th{text-align:left;font-weight:600;font-size:12.5px;color:var(--muted);padding:0 12px 8px 0;border-bottom:1px solid var(--line)}
+th:last-child,td:last-child{padding-right:0}
+.tr td{padding:11px 12px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.tr tr:last-child td{border-bottom:0}
+td.n{font-weight:600;white-space:nowrap}
+td.k{font-weight:600}
+.tw{overflow-x:auto}
+
+.formula{background:var(--sand);border-radius:12px;padding:20px;text-align:center;margin:4px 0 18px}
+.formula .eq{font-family:"Manrope",Arial,sans-serif;font-size:clamp(18px,4vw,24px);font-weight:800;color:var(--deep)}
+.formula .eq em{font-style:normal;color:var(--teal)}
+.formula .cap2{font-size:13px;color:var(--muted);margin-top:8px}
+
+.note{border-left:3px solid var(--teal);background:var(--bg);border-radius:0 10px 10px 0;padding:15px 18px;margin-top:18px}
+.note b{display:block;margin-bottom:4px}
+.note p{font-size:14.5px;color:var(--muted)}
+.note.strong{border-left-color:var(--deep);background:var(--mint)}
+.note.strong p{color:var(--deep)}
+
+.tr ul{margin:6px 0 0;padding-left:20px}
+.tr li{margin-bottom:9px}.tr li:last-child{margin-bottom:0}
+.tr li b{font-weight:600}
+
+.step{display:grid;grid-template-columns:30px 1fr;gap:13px;align-items:start;margin-bottom:16px}
+.step:last-child{margin-bottom:0}
+.step .num{width:30px;height:30px;border-radius:50%;background:var(--mint);color:var(--deep);
+  font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.step .t{font-weight:600;margin-bottom:2px}
+.step p{margin:0;font-size:14.5px}
+
+/* whatsapp mockups */
+.phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(268px,1fr));gap:18px;margin-top:22px}
+.phone{background:var(--wa);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.phone .bar{background:#F2F2F4;display:flex;align-items:center;gap:10px;padding:10px 13px;border-bottom:1px solid #DDD}
+.phone .bar .av{width:30px;height:30px;border-radius:50%;background:var(--teal);color:#fff;
+  font-family:"Manrope",Arial,sans-serif;font-weight:800;font-size:17px;
+  display:flex;align-items:center;justify-content:center}
+.phone .bar .nm{font-weight:600;font-size:14px}
+.phone .body{padding:13px 12px 16px;display:flex;flex-direction:column;gap:9px}
+.bub{max-width:88%;padding:9px 12px;border-radius:11px;font-size:13.5px;line-height:1.45;box-shadow:0 1px 1px rgba(0,0,0,.07)}
+.bub.in{background:#fff;align-self:flex-start;border-top-left-radius:3px}
+.bub.out{background:var(--wa-out);align-self:flex-end;border-top-right-radius:3px}
+.bub .tm{display:block;font-size:10.5px;color:#7B8A8B;text-align:right;margin-top:3px}
+.cap{font-size:12.5px;color:var(--muted);text-align:center;margin:9px 4px 0;line-height:1.45}
+
+.gcard{align-self:flex-start;width:94%;background:#fff;border-radius:11px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.gcard .hd{padding:11px 13px;color:#fff;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.gcard .hd.gold{background:var(--gold)}
+.gcard .hd.green{background:var(--green)}
+.gcard .hd .ttl{font-size:9.5px;letter-spacing:.13em;font-weight:700;opacity:.92}
+.gcard .hd .big{font-family:"Manrope",Arial,sans-serif;font-weight:800;font-size:19px;line-height:1.1;margin-top:4px}
+.gcard .hd .day{display:inline-block;background:#fff;color:var(--ink);border-radius:5px;
+  padding:1px 7px;font-size:10px;font-weight:700;letter-spacing:.06em;margin-right:7px;vertical-align:2px}
+.gcard .hd .wm{font-family:"Manrope",Arial,sans-serif;font-weight:800;font-size:17px;letter-spacing:-.03em}
+.gcard .bd{padding:12px 13px}
+.leg{display:grid;grid-template-columns:14px 1fr;gap:9px}
+.leg+.leg{margin-top:11px}
+.dotr{width:10px;height:10px;border-radius:50%;background:var(--gold);margin-top:5px}
+.dotr.hollow{background:#fff;border:2.5px solid var(--gold)}
+.dotr.g{background:var(--green)}
+.dotr.g.hollow{background:#fff;border:2.5px solid var(--green)}
+.leg .lb{font-size:12.5px;font-weight:700;color:var(--gold)}
+.leg .lb.g{color:var(--green)}
+.leg .lb b{color:var(--ink)}
+.leg .ad{font-size:11.5px;color:#6D7B7C;line-height:1.4;margin-top:1px}
+.gcard .ft{border-top:1px solid #EDEDED;padding:9px 13px;font-size:11.5px;color:#6D7B7C}
+.acts div{padding:9px;text-align:center;font-size:13.5px;color:#128C7E;font-weight:500;border-top:1px solid #EDEDED}
+.drv{display:flex;align-items:center;gap:10px;background:#F1F7F3;border-radius:9px;padding:9px 10px;margin-top:12px}
+.drv .dn{font-size:13px;font-weight:700}
+.drv .sub{font-size:11.5px;color:#6D7B7C}
+.drv .plate{margin-left:auto;background:var(--ink);color:#fff;border-radius:4px;padding:3px 7px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.slotpill{display:inline-block;background:var(--mint);color:var(--deep);border-radius:6px;
+  padding:2px 8px;font-size:12px;font-weight:600;margin:0 5px 5px 0}
+
+.tr .cardfoot{color:var(--muted);font-size:13px;text-align:center;padding:8px 20px 0;line-height:1.7}
+.tr .cardfoot a{color:var(--teal)}
+@media print{.demo{display:none}body{background:#fff}section{break-inside:avoid}}
+
+.tr .foot{margin-top:24px}
+
+.tr table{border:0;border-radius:0;overflow:visible;margin:0}
+.tr th{font-family:inherit;font-size:12.5px;letter-spacing:0;text-transform:none;background:none;color:var(--muted);border-top:0}
+.tr th,.tr td{padding:11px 12px 11px 0}.tr th{padding-top:0;padding-bottom:8px}
+.tr th:last-child,.tr td:last-child{padding-right:0}
+@media (max-width:640px){.tr table{font-size:13px}.tr .top h1{font-size:30px}}
+</style>
+</head>
+<body class="tr" data-page="ride-rules">
+<header class="nav"><a class="brand" href="/"><img class="m" src="/images/gozy-mark.png" alt=""><img class="w" src="/images/wordmark-teal.png" alt="gozy"></a><a class="back" href="/">← Back to gozy</a></header>
+
+
+<div class="top">
+    <h1>Ride rules</h1>
+  <p>How your commute works, how ride tokens are counted, and what happens when plans change. Written to be read in two minutes.</p>
+
+  <div class="demo">
+    <div class="lbl">TRY IT ON WHATSAPP</div>
+    <div class="cmd">gozy, office 9 to 6, Mon to Fri</div>
+    <div class="reply">Done. <b>Mon to Fri, 07:45 to the office and 18:30 home.</b> Rashid is your main driver.</div>
+  </div>
+</div>
+
+<div class="trwrap">
+
+  <section class="quick">
+    <h2>The short version</h2>
+    <p class="lede">If you read nothing else, read this.</p>
+    <div class="facts">
+      <div class="fact"><b>Mon–Fri</b><span>Your commute, both ways, with your main driver</span></div>
+      <div class="fact"><b>Weekends</b><span>On-demand rides, 60 minutes' notice</span></div>
+      <div class="fact"><b>1 token</b><span>One ride, A to B · each stop 0.5</span></div>
+      <div class="fact"><b>10 min</b><span>Free waiting at pickup</span></div>
+      <div class="fact"><b>Never</b><span>Charged for extra kilometres</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Two ways to ride</h2>
+    <p class="lede">Your package covers both. Weekdays are for your commute; weekends and public holidays are for anything you like. Both use the same ride tokens.</p>
+    <div class="tw">
+    <table>
+      <tr><th></th><th>Commute</th><th>On demand</th></tr>
+      <tr><td class="k">When</td><td>Monday to Friday</td><td>Saturday, Sunday and public holidays</td></tr>
+      <tr><td class="k">How to book</td><td>Set it once. Every Saturday you confirm next week in one tap</td><td>Message gozy, at least 60 minutes ahead</td></tr>
+      <tr><td class="k">Your driver</td><td>Your main driver, who knows your route and your building</td><td>A gozy driver free in your area</td></tr>
+      <tr><td class="k">Pickup time</td><td>A precise gozy pickup time that fits your work hours</td><td>The time you ask for, if a car is available</td></tr>
+      <tr><td class="k">Changes</td><td>Skip any ride; new times start next week</td><td>Change the address or add a stop on the way</td></tr>
+    </table>
+    </div>
+    <div class="note strong">
+      <b>On weekdays, gozy is reserved for your commute</b>
+      <p>Other rides on Monday to Friday are not booked. That is what lets us keep the same driver and the same time for you every day. Unused commute rides are not lost — use the tokens for weekend rides in the same month.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Setting up your commute</h2>
+    <p class="lede">One short conversation, and your week runs itself.</p>
+
+    <div class="step"><div class="num">1</div><div>
+      <p class="t">Choose your start date and save home and office</p>
+      <p>On gozy.ai after you pay, or later on WhatsApp. Your 30 days start on the day you choose.</p>
+    </div></div>
+    <div class="step"><div class="num">2</div><div>
+      <p class="t">Tell gozy your work hours</p>
+      <p>Plain language is fine. "Office at 9, I finish at 6" is enough.</p>
+    </div></div>
+    <div class="step"><div class="num">3</div><div>
+      <p class="t">gozy picks your pickup times</p>
+      <p>The time that gets you to work on time and fits your driver's route — with the other open times shown, if you prefer one.</p>
+    </div></div>
+    <div class="step"><div class="num">4</div><div>
+      <p class="t">Confirm, and meet your main driver</p>
+      <p>Your commute runs Monday to Friday, both ways. The evening before, you get your first ride card — check in with one tap.</p>
+    </div></div>
+
+    <div class="phones">
+
+      <div>
+        <div class="phone">
+          <div class="bar"><div class="av">g</div><div class="nm">gozy</div></div>
+          <div class="body">
+            <div class="bub out">Office at 9, I finish at 6<span class="tm">18:02</span></div>
+            <div class="gcard">
+              <div class="hd gold">
+                <div><div class="ttl">CONFIRM COMMUTE PLAN</div>
+                  <div class="big"><span class="day">MON–FRI</span></div></div>
+                <div style="text-align:right"><div class="wm">gozy</div>
+                  <div style="font-size:9.5px;opacity:.9;margin-top:2px">go easy, habibi.</div></div>
+              </div>
+              <div class="bd">
+                <div class="leg"><div class="dotr"></div><div>
+                  <div class="lb">07:45 &nbsp;<b>Home to Office</b></div>
+                  <div class="ad">or <span class="slotpill">06:45</span><span class="slotpill">08:45</span> · arrive office ~08:35</div>
+                </div></div>
+                <div class="leg"><div class="dotr hollow"></div><div>
+                  <div class="lb">18:30 &nbsp;<b>Office to Home</b></div>
+                  <div class="ad">or <span class="slotpill">17:30</span><span class="slotpill">19:30</span></div>
+                </div></div>
+              </div>
+              <div class="ft">1 token per ride · 0.5 per stop</div>
+              <div class="acts"><div>✅ Confirm</div><div>✏️ Edit</div></div>
+            </div>
+            <div class="bub out">✅ Confirm<span class="tm">18:03</span></div>
+          </div>
+        </div>
+        <p class="cap">gozy suggests the times. Tap another time, or Edit to remove days or add a stop.</p>
+      </div>
+
+      <div>
+        <div class="phone">
+          <div class="bar"><div class="av">g</div><div class="nm">gozy</div></div>
+          <div class="body">
+            <div class="gcard">
+              <div class="hd green">
+                <div><div class="ttl">COMMUTE PLAN</div>
+                  <div class="big"><span class="day">MON 9 – FRI 13 NOV</span></div></div>
+                <div style="text-align:right"><div class="wm">gozy</div>
+                  <div style="font-size:9.5px;opacity:.9;margin-top:2px">go easy, habibi.</div></div>
+              </div>
+              <div class="bd">
+                <div class="leg"><div class="dotr g"></div><div>
+                  <div class="lb g">07:45 &nbsp;<b>Home to Office</b></div>
+                  <div class="ad">Marina Gate 2, Dubai Marina → One Central</div>
+                </div></div>
+                <div class="leg"><div class="dotr g hollow"></div><div>
+                  <div class="lb g">18:30 &nbsp;<b>Office to Home</b></div>
+                  <div class="ad">One Central → Marina Gate 2, Dubai Marina</div>
+                </div></div>
+                <div class="drv">
+                  <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+                    <circle cx="18" cy="18" r="18" fill="#D9E8DF"/>
+                    <path d="M6.5 33c1.6-6.2 6.2-9.4 11.5-9.4S28 26.8 29.5 33Z" fill="#2E7D5B"/>
+                    <circle cx="18" cy="14" r="6.2" fill="#8A6A52"/>
+                    <path d="M11.9 13.2c.6-4 10.9-4.6 12.1-.6.4 1.4-.5 1.8-1.1.8-1.6-2.6-8-2.6-9.6 0-.7 1.1-1.6.7-1.4-.2Z" fill="#2A2320"/>
+                  </svg>
+                  <div>
+                    <div class="dn">Rashid M.</div>
+                    <div class="sub">Your main driver</div>
+                  </div>
+                  <div class="plate">Dubai&nbsp; K 48219</div>
+                </div>
+              </div>
+              <div class="ft">10 rides this week · Monday to Friday</div>
+            </div>
+            <div class="bub in">Your commute plan is set ✅ See you Monday 🚗<span class="tm">18:03</span></div>
+          </div>
+        </div>
+        <p class="cap">Your main driver drives most of your rides, so most days you see a face you know.</p>
+      </div>
+
+      <div>
+        <div class="phone">
+          <div class="bar"><div class="av">g</div><div class="nm">gozy</div></div>
+          <div class="body">
+            <div class="gcard">
+              <div class="hd green">
+                <div><div class="ttl">COMMUTE RIDE</div>
+                  <div class="big"><span class="day">MON 9 NOV</span>07:45</div></div>
+                <div style="text-align:right"><div class="wm">gozy</div>
+                  <div style="font-size:9.5px;opacity:.9;margin-top:2px">go easy, habibi.</div></div>
+              </div>
+              <div class="bd">
+                <div class="leg"><div class="dotr g"></div><div>
+                  <div class="lb g">Pickup: &nbsp;<b>Home</b></div>
+                  <div class="ad">Marina Gate 2, Dubai Marina, Dubai</div>
+                </div></div>
+                <div class="leg"><div class="dotr g hollow"></div><div>
+                  <div class="lb g">Drop-off: &nbsp;<b>Office</b></div>
+                  <div class="ad">One Central, Trade Centre District, Dubai</div>
+                </div></div>
+              </div>
+              <div class="ft">We'll message you 15 min before pickup.</div>
+            </div>
+            <div class="bub in">Your commute ride is confirmed ✅ Please check in so your driver knows you're coming 🙏
+              <div class="acts" style="margin:8px -10px -6px"><div>✅ Check in</div><div>❌ Cancel</div></div><span class="tm">20:00</span></div>
+          </div>
+        </div>
+        <p class="cap">One card per ride, the evening before the first ride of the day. No check-in? Your driver still comes.</p>
+      </div>
+
+    </div>
+
+    <div class="note">
+      <b>Every week, one tap</b>
+      <p>Saturday at 6 PM, gozy sends next week's plan. Tap Confirm, or Edit to change times, remove days or add a stop. No reply by Sunday 6 PM? You keep the same plan. Want a change? Tell gozy any day — it starts next week; this week stays as it is.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pickup times</h2>
+    <p class="lede">Your main driver serves a small group of members near you. Fixed pickup times are what make that possible.</p>
+    <div style="margin:2px 0 14px">
+      <span class="slotpill">06:45</span><span class="slotpill">07:45</span><span class="slotpill">08:45</span>
+      &nbsp;·&nbsp; <span class="slotpill">15:45</span> &nbsp;·&nbsp;
+      <span class="slotpill">17:30</span><span class="slotpill">18:30</span><span class="slotpill">19:30</span>
+    </div>
+    <ul>
+      <li><b>You get a precise time, not a window.</b> If your pickup is 07:45, the car is there at 07:45.</li>
+      <li><b>gozy suggests the time that fits.</b> It gets you to work on time and fits your driver's route.</li>
+      <li><b>Open times can differ by area.</b> We only offer a time when a driver can really take it.</li>
+      <li><b>Your time is yours every week</b> once your plan is confirmed.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Your package each month</h2>
+    <p class="lede">Every package gives you ride tokens and a kilometre pool for 30 days, from the start date you choose.</p>
+    <div class="tw">
+    <table>
+      <tr><th>Package</th><th>Ride tokens</th><th>Kilometres</th><th>Users</th></tr>
+      <tr><td class="k">Commute Flex</td><td class="n">44</td><td class="n">880 km</td><td>1</td></tr>
+      <tr><td class="k">Gozy Family</td><td class="n">88</td><td class="n">1,760 km</td><td>Up to 4 · you decide each user's tokens</td></tr>
+    </table>
+    </div>
+    <ul>
+      <li><b>30 days, no auto-renewal.</b> Renew on gozy.ai with your gozy ID — you keep your price, and the new 30 days start the day after your package ends.</li>
+      <li><b>Ride tokens don't roll over.</b> Tokens left at the end of your package end with it.</li>
+      <li><b>No package extension</b> for public holidays or days you skip — your tokens stay for weekend rides instead.</li>
+    </ul>
+    <div class="note">
+      <b>Kilometres are pooled, not per ride</b>
+      <p>Your kilometres are one shared pool for the month. A 6 km school run uses 6 km; a 24 km ride uses 24 km. There is no distance limit per ride.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>How a ride is counted</h2>
+    <p class="lede">One formula covers every ride.</p>
+
+    <div class="formula">
+      <div class="eq">1 token &nbsp;+&nbsp; <em>0.5 × each stop</em></div>
+      <div class="cap2">Airport pickups are 2 tokens — see the table · every ride also uses its kilometres from your pool</div>
+    </div>
+
+    <div class="tw">
+    <table>
+      <tr><th>Your ride</th><th>Tokens</th></tr>
+      <tr><td>Home to the office</td><td class="n">1</td></tr>
+      <tr><td>Home to the office, dropping someone at school on the way</td><td class="n">1.5</td></tr>
+      <tr><td>Home to the office with two stops on the way</td><td class="n">2</td></tr>
+      <tr><td>Airport drop-off</td><td class="n">1</td></tr>
+      <tr><td>Airport pickup · 30 min free waiting from landing</td><td class="n">2</td></tr>
+    </table>
+    </div>
+
+    <div class="note strong">
+      <b>A stop is a pick-up or a drop-off, not an errand</b>
+      <p>A stop means someone gets in or out — collecting a colleague, dropping a child at school. It does not mean the car waits while you run into a shop or attend a meeting. gozy is a point-to-point service, not a car and driver by the hour. If you need the car afterwards, book it as its own ride.</p>
+    </div>
+
+    <div class="note">
+      <b>Changes during the ride</b>
+      <p>Commute rides can't be changed during the ride. On weekend rides, message gozy: the first address change is free, then 0.5 token each; a new stop is 0.5 token.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Waiting time</h2>
+    <p class="lede">Your driver always waits free for a while. After that, waiting uses ride tokens.</p>
+    <div class="tw">
+    <table>
+      <tr><th>Situation</th><th>Free waiting</th><th>After that</th></tr>
+      <tr><td class="k">At pickup</td><td class="n">10 minutes</td>
+        <td>0.5 token from minute 11. At minute 21 it becomes a no-show and 1 token in total is used.</td></tr>
+      <tr><td class="k">At a stop</td><td class="n">5 minutes</td>
+        <td>0.5 token from minute 6. At minute 16 the ride closes and the driver is released.</td></tr>
+      <tr><td class="k">Airport pickup</td><td class="n">30 minutes</td>
+        <td>1 token from minute 31, and 1 more from minute 61. The driver is released at minute 91.</td></tr>
+    </table>
+    </div>
+    <div class="note">
+      <b>Airport waiting starts when you land</b>
+      <p>We track your flight, so a delay costs you nothing. The 30 free minutes begin at the actual landing time, not the time you booked.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Skipping and cancelling</h2>
+    <h3>Commute rides (Monday to Friday)</h3>
+    <div class="tw">
+    <table>
+      <tr><th>What happens</th><th>What it costs you</th></tr>
+      <tr><td class="k">You skip a ride or a whole day, until 1 hour before pickup</td><td class="n">Nothing — the token stays for weekend rides</td></tr>
+      <tr><td class="k">You skip several days (holiday, travel) in one tap</td><td class="n">Nothing — your plan continues after</td></tr>
+      <tr><td class="k">You cancel less than 1 hour before, or with the driver on the way</td><td class="n">1 token</td></tr>
+      <tr><td class="k">Public holidays</td><td class="n">No commute rides — on-demand rides as on weekends</td></tr>
+    </table>
+    </div>
+    <h3>On-demand rides (weekends and public holidays)</h3>
+    <div class="tw">
+    <table>
+      <tr><th>What happens</th><th>What it costs you</th></tr>
+      <tr><td class="k">You cancel within 5 minutes of the booking</td><td class="n">Nothing</td></tr>
+      <tr><td class="k">You cancel before the 15-minute message</td><td class="n">0.5 token</td></tr>
+      <tr><td class="k">You cancel after the 15-minute message</td><td class="n">1 token</td></tr>
+    </table>
+    </div>
+    <h3>Any ride</h3>
+    <div class="tw">
+    <table>
+      <tr><th>What happens</th><th>What it costs you</th></tr>
+      <tr><td class="k">You miss the car at pickup</td><td class="n">1 token</td></tr>
+      <tr><td class="k">We cannot deliver the ride</td><td class="n">Nothing — the token is restored</td></tr>
+    </table>
+    </div>
+    <div class="note">
+      <b>You always confirm first</b>
+      <p>gozy asks before anything is cancelled — "Cancel your ride today, 07:45? It's free." — and only cancels after you tap Yes.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Topping up</h2>
+    <p class="lede">Need more rides this month? Top up any time.</p>
+    <div class="tw">
+    <table>
+      <tr><th>Top-up</th><th>You get</th><th>Price</th></tr>
+      <tr><td class="k">+5</td><td>5 ride tokens + 100 km</td><td class="n">AED 325</td></tr>
+      <tr><td class="k">+10</td><td>10 ride tokens + 200 km</td><td class="n">AED 600</td></tr>
+    </table>
+    </div>
+    <ul>
+      <li><b>Top up on gozy.ai/topup</b> with your gozy ID or WhatsApp number. The tokens are added right away and gozy confirms on WhatsApp.</li>
+      <li><b>Top-up tokens end with your package</b> — they don't roll over to the next month.</li>
+      <li><b>Running short?</b> gozy tells you when your tokens won't cover the rest of your month's commute.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>A few firm rules</h2>
+    <p class="lede">These rarely come up, but better to know them now than to discover them on a Tuesday morning.</p>
+    <ul>
+      <li><b>You will never be charged for going over.</b> If a ride would take you past your remaining tokens or kilometres, we tell you when you ask and offer a top-up. No car is sent and no excess is billed.</li>
+      <li><b>Two bookings mean two cars.</b> We do not combine separate bookings into one vehicle. To share a ride with another member, both of you confirm before the car is sent.</li>
+      <li><b>Getting out early does not refund anything.</b> The ride you booked is the ride that is counted.</li>
+      <li><b>Your package is yours.</b> It cannot be resold, shared or transferred. Gozy Family is shared only with the users you add.</li>
+      <li><b>Every rider is 18 or older.</b> Children ride with an adult member.</li>
+      <li><b>Traffic fines are passed on in dirhams, not tokens</b>, at what the authority actually charges, and only where they arise from something you asked for.</li>
+      <li><b>Some decisions are automatic.</b> Declining a booking for insufficient balance, or recording a no-show, is applied by our system. You can always ask a person to look at it.</li>
+    </ul>
+  </section>
+
+  <div class="cardfoot">
+    These rules form part of the gozy <a href="/terms/">Terms and Conditions</a>. Where a change reduces what you receive, we give you 14 days' notice and you may cancel before it takes effect.<br>
+    Version 3.0 · November 2026 · Questions? Message us on WhatsApp or email <a href="mailto:support@gozy.ai">support@gozy.ai</a>
+  </div>
+
+</div>
+
+<footer class="foot"><div>© 2026 gozy · Shirman Technologies FZ-LLC (renaming to Gozy Mobility Tech FZ-LLC)</div><div><a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a> · <a href="/ride-rules/">Ride Rules</a> · <a href="mailto:info@gozy.ai">info@gozy.ai</a></div></footer>
+</body>
+</html>

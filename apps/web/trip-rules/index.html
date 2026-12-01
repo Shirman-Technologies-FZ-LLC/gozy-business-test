@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trip Rules · gozy</title>
+<meta name="description" content="How gozy trips are counted, how scheduling and time slots work, waiting time, kilometres, rollover and top-ups.">
+<meta property="og:type" content="website"><meta property="og:url" content="https://gozy.ai/trip-rules/"><meta property="og:title" content="Trip Rules · gozy"><meta property="og:description" content="How gozy trips are counted, how scheduling and time slots work, waiting time, kilometres, rollover and top-ups."><meta property="og:image" content="https://gozy.ai/images/og-gozy.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/images/favicon.png">
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/terms.css">
+<link rel="stylesheet" href="/css/responsive.css">
+<link rel="stylesheet" href="/css/legal-extra.css">
+<script src="/js/responsive.js" defer></script>
+<style>
+:root{
+  --teal:#1F7A82; --deep:#0F4A50; --ink:#0E1F22; --muted:#5C6F72;
+  --line:#D8E0E0; --bg:#EEF2F2; --card:#FFF; --mint:#E2EEEC;
+  --gold:#B5813C; --green:#2E7D5B; --sand:#FBF7EF;
+  --wa:#E7DED3; --wa-out:#DCF8C6;
+}
+*{box-sizing:border-box}
+body.tr{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"DM Sans",-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+  font-size:15.5px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.tr h1,.tr h2,.tr h3{font-family:"Manrope","DM Sans",Arial,sans-serif;letter-spacing:-.015em;margin:0}
+
+/* header + animated demo */
+.top{margin-top:0;background:var(--deep);color:#fff;padding:clamp(26px,5vw,46px) clamp(20px,5vw,56px) clamp(30px,5vw,46px)}
+.top .mark{display:none;font-family:"Manrope",Arial,sans-serif;font-weight:800;font-size:26px;letter-spacing:-.03em;margin-bottom:20px}
+.top h1{font-size:clamp(29px,6vw,42px);font-weight:800;line-height:1.05}
+.top p{margin:11px 0 0;max-width:52ch;color:#BFD6D8;font-size:16px}
+
+.demo{max-width:620px;margin:26px auto 0;background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:16px 18px}
+.demo .lbl{font-size:11px;letter-spacing:.1em;color:#8FB6BA;margin-bottom:11px}
+.demo .cmd{font-family:"Manrope",Arial,sans-serif;font-weight:700;
+  font-size:clamp(15px,3.2vw,20px);color:#fff;white-space:nowrap;overflow:hidden;
+  border-right:2px solid #6FB3B8;width:0;
+  animation:type 5s steps(34) .6s infinite, caret .8s step-end infinite}
+@keyframes type{0%{width:0}40%{width:34ch}88%{width:34ch}100%{width:0}}
+@keyframes caret{50%{border-color:transparent}}
+.demo .reply{margin-top:12px;font-size:14px;color:#BFD6D8;opacity:0;animation:fade 5s ease .6s infinite}
+@keyframes fade{0%,44%{opacity:0;transform:translateY(4px)}54%,86%{opacity:1;transform:none}100%{opacity:0}}
+.demo .reply b{color:#fff;font-weight:600}
+@media (prefers-reduced-motion:reduce){
+  .demo .cmd{animation:none;width:auto;white-space:normal;border-right:0}
+  .demo .reply{animation:none;opacity:1}
+}
+
+.trwrap{max-width:900px;margin:0 auto;padding:clamp(22px,4vw,38px) clamp(16px,4vw,24px) 70px}
+.tr section{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:clamp(20px,3.4vw,30px);margin-bottom:16px}
+.tr section>h2{font-size:21px;font-weight:800;margin-bottom:6px}
+.tr h3{font-size:16px;font-weight:700;margin:24px 0 8px}
+.lede{color:var(--muted);margin:0 0 18px;max-width:64ch}
+.tr p{margin:0 0 12px}.tr p:last-child{margin-bottom:0}
+
+.quick{background:var(--mint);border-color:#BFD6D8}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:13px;margin-top:4px}
+.fact{background:var(--card);border-radius:10px;padding:14px 15px}
+.fact b{display:block;font-family:"Manrope",Arial,sans-serif;font-size:23px;
+  font-weight:800;color:var(--deep);line-height:1.1;letter-spacing:-.02em}
+.fact span{display:block;font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.4}
+
+.tr table{width:100%;border-collapse:collapse;font-size:14.5px}
+.tr th{text-align:left;font-weight:600;font-size:12.5px;color:var(--muted);padding:0 12px 8px 0;border-bottom:1px solid var(--line)}
+th:last-child,td:last-child{padding-right:0}
+.tr td{padding:11px 12px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.tr tr:last-child td{border-bottom:0}
+td.n{font-weight:600;white-space:nowrap}
+td.k{font-weight:600}
+.tw{overflow-x:auto}
+
+.formula{background:var(--sand);border-radius:12px;padding:20px;text-align:center;margin:4px 0 18px}
+.formula .eq{font-family:"Manrope",Arial,sans-serif;font-size:clamp(18px,4vw,24px);font-weight:800;color:var(--deep)}
+.formula .eq em{font-style:normal;color:var(--teal)}
+.formula .cap2{font-size:13px;color:var(--muted);margin-top:8px}
+
+.note{border-left:3px solid var(--teal);background:var(--bg);border-radius:0 10px 10px 0;padding:15px 18px;margin-top:18px}
+.note b{display:block;margin-bottom:4px}
+.note p{font-size:14.5px;color:var(--muted)}
+.note.strong{border-left-color:var(--deep);background:var(--mint)}
+.note.strong p{color:var(--deep)}
+
+.tr ul{margin:6px 0 0;padding-left:20px}
+.tr li{margin-bottom:9px}.tr li:last-child{margin-bottom:0}
+.tr li b{font-weight:600}
+
+.step{display:grid;grid-template-columns:30px 1fr;gap:13px;align-items:start;margin-bottom:16px}
+.step:last-child{margin-bottom:0}
+.step .num{width:30px;height:30px;border-radius:50%;background:var(--mint);color:var(--deep);
+  font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.step .t{font-weight:600;margin-bottom:2px}
+.step p{margin:0;font-size:14.5px}
+
+/* whatsapp mockups */
+.phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(268px,1fr));gap:18px;margin-top:22px}
+.phone{background:var(--wa);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.phone .bar{background:#F2F2F4;display:flex;align-items:center;gap:10px;padding:10px 13px;border-bottom:1px solid #DDD}
+.phone .bar .av{width:30px;height:30px;border-radius:50%;background:var(--teal);color:#fff;
+  font-family:"Manrope",Arial,sans-serif;font-weight:800;font-size:17px;
+  display:flex;align-items:center;justify-content:center}
+.phone .bar .nm{font-weight:600;font-size:14px}
+.phone .body{padding:13px 12px 16px;display:flex;flex-direction:column;gap:9px}
+.bub{max-width:88%;padding:9px 12px;border-radius:11px;font-size:13.5px;line-height:1.45;box-shadow:0 1px 1px rgba(0,0,0,.07)}
+.bub.in{background:#fff;align-self:flex-start;border-top-left-radius:3px}
+.bub.out{background:var(--wa-out);align-self:flex-end;border-top-right-radius:3px}
+.bub .tm{display:block;font-size:10.5px;color:#7B8A8B;text-align:right;margin-top:3px}
+.cap{font-size:12.5px;color:var(--muted);text-align:center;margin:9px 4px 0;line-height:1.45}
+
+.gcard{align-self:flex-start;width:94%;background:#fff;border-radius:11px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.gcard .hd{padding:11px 13px;color:#fff;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.gcard .hd.gold{background:var(--gold)}
+.gcard .hd.green{background:var(--green)}
+.gcard .hd .ttl{font-size:9.5px;letter-spacing:.13em;font-weight:700;opacity:.92}
+.gcard .hd .big{font-family:"Manrope",Arial,sans-serif;font-weight:800;font-size:19px;line-height:1.1;margin-top:4px}
+.gcard .hd .day{display:inline-block;background:#fff;color:var(--ink);border-radius:5px;
+  padding:1px 7px;font-size:10px;font-weight:700;letter-spacing:.06em;margin-right:7px;vertical-align:2px}
+.gcard .hd .wm{font-family:"Manrope",Arial,sans-serif;font-weight:800;font-size:17px;letter-spacing:-.03em}
+.gcard .bd{padding:12px 13px}
+.leg{display:grid;grid-template-columns:14px 1fr;gap:9px}
+.leg+.leg{margin-top:11px}
+.dotr{width:10px;height:10px;border-radius:50%;background:var(--gold);margin-top:5px}
+.dotr.hollow{background:#fff;border:2.5px solid var(--gold)}
+.dotr.g{background:var(--green)}
+.dotr.g.hollow{background:#fff;border:2.5px solid var(--green)}
+.leg .lb{font-size:12.5px;font-weight:700;color:var(--gold)}
+.leg .lb.g{color:var(--green)}
+.leg .lb b{color:var(--ink)}
+.leg .ad{font-size:11.5px;color:#6D7B7C;line-height:1.4;margin-top:1px}
+.gcard .ft{border-top:1px solid #EDEDED;padding:9px 13px;font-size:11.5px;color:#6D7B7C}
+.acts div{padding:9px;text-align:center;font-size:13.5px;color:#128C7E;font-weight:500;border-top:1px solid #EDEDED}
+.drv{display:flex;align-items:center;gap:10px;background:#F1F7F3;border-radius:9px;padding:9px 10px;margin-top:12px}
+.drv .dn{font-size:13px;font-weight:700}
+.drv .sub{font-size:11.5px;color:#6D7B7C}
+.drv .plate{margin-left:auto;background:var(--ink);color:#fff;border-radius:4px;padding:3px 7px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.slotpill{display:inline-block;background:var(--mint);color:var(--deep);border-radius:6px;
+  padding:2px 8px;font-size:12px;font-weight:600;margin:0 5px 5px 0}
+
+.tr .cardfoot{color:var(--muted);font-size:13px;text-align:center;padding:8px 20px 0;line-height:1.7}
+.tr .cardfoot a{color:var(--teal)}
+@media print{.demo{display:none}body{background:#fff}section{break-inside:avoid}}
+
+.tr .foot{margin-top:24px}
+
+.tr table{border:0;border-radius:0;overflow:visible;margin:0}
+.tr th{font-family:inherit;font-size:12.5px;letter-spacing:0;text-transform:none;background:none;color:var(--muted);border-top:0}
+.tr th,.tr td{padding:11px 12px 11px 0}.tr th{padding-top:0;padding-bottom:8px}
+.tr th:last-child,.tr td:last-child{padding-right:0}
+@media (max-width:640px){.tr table{font-size:13px}.tr .top h1{font-size:30px}}
+</style>
+</head>
+<body class="tr" data-page="trip-rules">
+<header class="nav"><a class="brand" href="/"><img class="m" src="/images/gozy-mark.png" alt=""><img class="w" src="/images/wordmark-teal.png" alt="gozy"></a><a class="back" href="/">← Back to gozy</a></header>
+
+
+<div class="top">
+    <h1>Trip rules</h1>
+  <p>How to set up your schedule, how trips are counted, and how your kilometres work. Written to be read in two minutes.</p>
+
+  <div class="demo">
+    <div class="lbl">TRY IT ON WHATSAPP</div>
+    <div class="cmd">gozy, plan my week from home to office</div>
+    <div class="reply">Done. <b>Sun to Thu, 07:45 out and 18:15 back.</b> Rashid is your driver on all ten trips.</div>
+  </div>
+</div>
+
+<div class="trwrap">
+
+  <section class="quick">
+    <h2>The short version</h2>
+    <p class="lede">If you read nothing else, read this.</p>
+    <div class="facts">
+      <div class="fact"><b>6pm</b><span>Day before, to schedule a trip</span></div>
+      <div class="fact"><b>60 min</b><span>Notice for an on-demand trip</span></div>
+      <div class="fact"><b>1 trip</b><span>A direct journey, A to B</span></div>
+      <div class="fact"><b>10 min</b><span>Free waiting at pickup</span></div>
+      <div class="fact"><b>Never</b><span>Charged for extra kilometres</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Two ways to book</h2>
+    <p class="lede">gozy is built around a schedule, not a queue. The difference matters, because a scheduled trip gets you your own driver and an on-demand one gets you whoever is free.</p>
+    <div class="tw">
+    <table>
+      <tr><th></th><th>Scheduled</th><th>On demand</th></tr>
+      <tr><td class="k">When to ask</td><td>By 6pm the day before</td><td>Any time, at least 60 minutes ahead</td></tr>
+      <tr><td class="k">Your driver</td><td>Your regular driver, who knows your route and your building</td><td>Whichever driver is free in your area</td></tr>
+      <tr><td class="k">Pickup time</td><td>A precise time you choose from the slots open in your area</td><td>The time you ask for, if a car is available</td></tr>
+      <tr><td class="k">Best for</td><td>Your commute, the school run, anything that repeats</td><td>The dinner that ran late, the unplanned meeting</td></tr>
+    </table>
+    </div>
+    <div class="note strong">
+      <b>Let gozy build your schedule once and you will rarely book again</b>
+      <p>The 6pm cut-off is what lets us hold the same driver for you every day. Subscribers who set a weekly schedule get a better service than those who message us each morning, and it costs exactly the same.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Setting up your schedule</h2>
+    <p class="lede">One conversation, about three minutes, and your week runs itself. Change it whenever you like.</p>
+
+    <div class="step"><div class="num">1</div><div>
+      <p class="t">Tell us what your week looks like</p>
+      <p>Plain language is fine. "Home to office weekdays, back around six" is enough to start.</p>
+    </div></div>
+    <div class="step"><div class="num">2</div><div>
+      <p class="t">Save your regular places</p>
+      <p>Home, office, school, gym. Once saved you refer to them by name and never type an address again.</p>
+    </div></div>
+    <div class="step"><div class="num">3</div><div>
+      <p class="t">Choose your days, then your times</p>
+      <p>We show you the slots genuinely open in your area on those days. You pick a precise arrival time, not a vague window.</p>
+    </div></div>
+    <div class="step"><div class="num">4</div><div>
+      <p class="t">Confirm, and meet your driver</p>
+      <p>Your schedule repeats every week. We message you the evening before with the next day's trips, and again 15 minutes before each pickup.</p>
+    </div></div>
+
+    <div class="phones">
+
+      <div>
+        <div class="phone">
+          <div class="bar"><div class="av">g</div><div class="nm">gozy</div></div>
+          <div class="body">
+            <div class="bub out">gozy, plan my week from home to office<span class="tm">18:02</span></div>
+            <div class="bub in">Happy to. Which days do you need it?<span class="tm">18:02</span></div>
+            <div class="bub out">Sunday to Thursday<span class="tm">18:03</span></div>
+            <div class="bub in">Here is what is open in Dubai Marina on those days. Pick a morning arrival time.
+              <div style="margin-top:7px">
+                <span class="slotpill">07:30</span><span class="slotpill">07:45</span><span class="slotpill">08:15</span>
+              </div><span class="tm">18:03</span></div>
+            <div class="bub out">07:45<span class="tm">18:04</span></div>
+          </div>
+        </div>
+        <p class="cap">Days first, then times. We only show slots that are actually free in your area on those days.</p>
+      </div>
+
+      <div>
+        <div class="phone">
+          <div class="bar"><div class="av">g</div><div class="nm">gozy</div></div>
+          <div class="body">
+            <div class="bub in">And the return leg?<span class="tm">18:04</span></div>
+            <div class="bub out">18:15, same days<span class="tm">18:05</span></div>
+
+            <div class="gcard">
+              <div class="hd gold">
+                <div><div class="ttl">CONFIRM YOUR WEEK</div>
+                  <div class="big"><span class="day">SUN–THU</span></div></div>
+                <div style="text-align:right"><div class="wm">gozy</div>
+                  <div style="font-size:9.5px;opacity:.9;margin-top:2px">go easy, habibi.</div></div>
+              </div>
+              <div class="bd">
+                <div class="leg"><div class="dotr"></div><div>
+                  <div class="lb">07:45 &nbsp;<b>Home to Office</b></div>
+                  <div class="ad">Marina Gate 2, Dubai Marina &rarr; One Central, Trade Centre District</div>
+                </div></div>
+                <div class="leg"><div class="dotr hollow"></div><div>
+                  <div class="lb">18:15 &nbsp;<b>Office to Home</b></div>
+                  <div class="ad">One Central, Trade Centre District &rarr; Marina Gate 2, Dubai Marina</div>
+                </div></div>
+              </div>
+              <div class="ft">10 trips each week · repeats until you change it</div>
+              <div class="acts"><div>Confirm</div><div>Edit</div><div>Cancel</div></div>
+            </div>
+
+            <div class="bub out">Confirm<span class="tm">18:06</span></div>
+          </div>
+        </div>
+        <p class="cap">You see the whole week before agreeing to any of it. Edit changes a leg; Cancel discards the lot.</p>
+      </div>
+
+      <div>
+        <div class="phone">
+          <div class="bar"><div class="av">g</div><div class="nm">gozy</div></div>
+          <div class="body">
+            <div class="bub in">Your week is set. Here is tomorrow.<span class="tm">18:06</span></div>
+
+            <div class="gcard">
+              <div class="hd green">
+                <div><div class="ttl">CONFIRMED · REF A2993</div>
+                  <div class="big"><span class="day">SUN 13 SEP</span>07:45</div></div>
+                <div style="text-align:right"><div class="wm">gozy</div>
+                  <div style="font-size:9.5px;opacity:.9;margin-top:2px">go easy, habibi.</div></div>
+              </div>
+              <div class="bd">
+                <div class="leg"><div class="dotr g"></div><div>
+                  <div class="lb g">Pickup: &nbsp;<b>Home</b></div>
+                  <div class="ad">Marina Gate 2, Dubai Marina, Dubai</div>
+                </div></div>
+                <div class="leg"><div class="dotr g hollow"></div><div>
+                  <div class="lb g">Drop-off: &nbsp;<b>Office</b></div>
+                  <div class="ad">One Central, Trade Centre District, Dubai</div>
+                </div></div>
+
+                <div class="drv">
+                  <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+                    <circle cx="18" cy="18" r="18" fill="#D9E8DF"/>
+                    <path d="M6.5 33c1.6-6.2 6.2-9.4 11.5-9.4S28 26.8 29.5 33Z" fill="#2E7D5B"/>
+                    <circle cx="18" cy="14" r="6.2" fill="#8A6A52"/>
+                    <path d="M11.9 13.2c.6-4 10.9-4.6 12.1-.6.4 1.4-.5 1.8-1.1.8-1.6-2.6-8-2.6-9.6 0-.7 1.1-1.6.7-1.4-.2Z" fill="#2A2320"/>
+                  </svg>
+                  <div>
+                    <div class="dn">Rashid M.</div>
+                    <div class="sub">White · Tesla Model 3</div>
+                  </div>
+                  <div class="plate">Dubai&nbsp; K 48219</div>
+                </div>
+              </div>
+              <div class="ft">We will message you 15 minutes before pickup.</div>
+            </div>
+          </div>
+        </div>
+        <p class="cap">The same driver appears on every scheduled trip, so you are not meeting a stranger each morning.</p>
+      </div>
+
+    </div>
+
+    <div class="note">
+      <b>Changing your schedule</b>
+      <p>Message us any time. A change to tomorrow needs to reach us by 6pm today so we can keep your driver. Skipping a single day costs you nothing — tell us and the trip is not counted.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>How time slots work</h2>
+    <p class="lede">Your driver serves a small group of subscribers in your part of Dubai. Slots are what make that possible.</p>
+    <ul>
+      <li><b>You get a precise time, not a window.</b> If you pick 07:45, the car arrives at 07:45.</li>
+      <li><b>Availability differs by day and by area.</b> A slot open on Sunday in the Marina may be full on Tuesday. We only ever offer what is genuinely free.</li>
+      <li><b>Your slot is held for you every week</b> once your schedule is confirmed. Nobody else can take it.</li>
+      <li><b>Peak mornings and evenings fill first.</b> If your preferred time is not on the list, take the nearest one and ask us to move you when a slot opens.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Your plan each month</h2>
+    <p class="lede">Every plan gives you a number of trips and a pooled kilometre allowance. Both are for one 30-day plan and start fresh with every plan you buy.</p>
+    <div class="tw">
+    <table>
+      <tr><th>Plan</th><th>Trips</th><th>Kilometres</th><th>Trips you can carry over</th></tr>
+      <tr><td class="k">Explorer</td><td class="n">20</td><td class="n">400 km</td><td>None</td></tr>
+      <tr><td class="k">Signature</td><td class="n">40</td><td class="n">800 km</td><td>Up to 3</td></tr>
+      <tr><td class="k">Premium</td><td class="n">80</td><td class="n">2,000 km</td><td>Up to 5</td></tr>
+    </table>
+    </div>
+    <div class="note">
+      <b>Kilometres are pooled, not per trip</b>
+      <p>Your allowance is one shared pool for the month. A 6 km school run draws 6 km; a 24 km airport run draws 24 km. Short journeys leave more in the pool for everything else.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>How a trip is counted</h2>
+    <p class="lede">One formula covers every journey.</p>
+
+    <div class="formula">
+      <div class="eq">1 trip &nbsp;+&nbsp; <em>0.5 × each declared stop</em></div>
+      <div class="cap2">Airport journeys are counted differently — see the table</div>
+    </div>
+
+    <div class="tw">
+    <table>
+      <tr><th>Your journey</th><th>What it costs</th></tr>
+      <tr><td>Home to the office</td><td class="n">1 trip</td></tr>
+      <tr><td>Home to the office, dropping someone at school on the way</td><td class="n">1.5 trips</td></tr>
+      <tr><td>Home, school, office, then home again</td><td class="n">2 trips</td></tr>
+      <tr><td>Airport drop-off</td><td class="n">2 trips</td></tr>
+      <tr><td>Airport pickup</td><td class="n">3 trips</td></tr>
+    </table>
+    </div>
+
+    <div class="note strong">
+      <b>A stop is a pick-up or a drop-off, not an errand</b>
+      <p>Adding a stop means someone gets in or out — collecting a colleague, dropping a child at school. It does not mean the car waits while you run into a shop, collect a parcel or attend a meeting. gozy is a point-to-point service, not a car and driver by the hour. If you need the car afterwards, book the return leg as its own trip.</p>
+    </div>
+
+    <div class="note">
+      <b>Declare every stop when you book</b>
+      <p>A stop added on the day cannot be counted properly, and the driver is not authorised to make it. Tell us the full journey up front and everything runs cleanly.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Waiting time</h2>
+    <p class="lede">Your driver always waits free for a while. After that, waiting draws on your trips — and you are messaged before anything is deducted.</p>
+    <div class="tw">
+    <table>
+      <tr><th>Situation</th><th>Free waiting</th><th>After that</th></tr>
+      <tr><td class="k">At pickup</td><td class="n">10 minutes</td>
+        <td>0.5 trip from minute 11. At minute 21 it becomes a no-show and 1 trip in total is used.</td></tr>
+      <tr><td class="k">At a declared stop</td><td class="n">5 minutes</td>
+        <td>0.5 trip from minute 6. At minute 16 the journey closes and the driver is released.</td></tr>
+      <tr><td class="k">Airport pickup</td><td class="n">30 minutes</td>
+        <td>1 trip from minute 31, and 1 more from minute 61. The driver is released at minute 91.</td></tr>
+    </table>
+    </div>
+    <div class="note">
+      <b>Airport waiting starts when you land</b>
+      <p>We track your flight, so a delay costs you nothing. The 30 free minutes begin at actual landing time, not the time you booked.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>When plans change</h2>
+    <div class="tw">
+    <table>
+      <tr><th>What happens</th><th>What it costs you</th></tr>
+      <tr><td class="k">You skip a scheduled trip and tell us by 6pm the day before</td><td class="n">Nothing</td></tr>
+      <tr><td class="k">You cancel before the driver is dispatched</td><td class="n">Nothing</td></tr>
+      <tr><td class="k">You cancel after the driver is dispatched</td><td class="n">1 trip</td></tr>
+      <tr><td class="k">You miss the car at pickup</td><td class="n">1 trip</td></tr>
+      <tr><td class="k">We cannot deliver the journey</td><td class="n">Nothing — the trip is restored</td></tr>
+    </table>
+    </div>
+    <div class="note">
+      <b>Missed your car? Ask for another</b>
+      <p>If the driver has been released, message us and we will send one. The new journey uses a fresh trip, so a missed pickup you still want to make costs 2 trips in total. You are always asked first.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Carrying trips over, and topping up</h2>
+    <p class="lede">Two ways to handle a month that does not go to plan.</p>
+
+    <h3>Carrying over</h3>
+    <ul>
+      <li><b>Signature carries up to 3 unused trips, Premium up to 5.</b> Explorer does not carry over.</li>
+      <li><b>Carried trips last one month.</b> If unused in the following month they expire, and cannot be carried a second time.</li>
+      <li><b>Kilometres never carry over.</b> Your pool resets in full each month.</li>
+      <li><b>You can use this twice in any twelve months.</b> We message you three days before your month ends if you have trips worth carrying.</li>
+    </ul>
+
+    <h3>Topping up</h3>
+    <ul>
+      <li><b>A top-up adds 5 trips and 100 km.</b> Ask us on WhatsApp and we send a payment link; they are added as soon as you pay.</li>
+      <li><b>You can add more than one</b> in the same plan, any time you need.</li>
+      <li><b>Top-up trips and kilometres expire at the end of your current plan</b> and do not carry over.</li>
+      <li><b>If you top up two plans running, talk to us.</b> Moving up a plan will almost always cost less.</li>
+    </ul>
+
+    <div class="note">
+      <b>What gets used first</b>
+      <p>Carried-over trips, then top-up trips, then this month's plan trips. The ones closest to expiring are always spent first, so nothing is wasted.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>A few firm rules</h2>
+    <p class="lede">These rarely come up, but better to know them now than to discover them on a Tuesday morning.</p>
+    <ul>
+      <li><b>You will never be charged for going over.</b> If a journey would take you past your remaining trips or kilometres, we tell you when you ask and offer a top-up. No car is sent and no excess is billed.</li>
+      <li><b>Two bookings mean two cars.</b> We do not combine separate bookings into one vehicle. To share a journey with another subscriber, both of you confirm before the car is sent.</li>
+      <li><b>Getting out early does not refund anything.</b> The journey you declared is the journey you are charged for.</li>
+      <li><b>Your plan is yours.</b> It cannot be resold, shared or transferred to another person.</li>
+      <li><b>Traffic fines are passed on in dirhams, not trips</b>, at what the authority actually charges, and only where they arise from something you asked for.</li>
+      <li><b>Some decisions are automatic.</b> Declining a booking for insufficient balance, or recording a no-show, is applied by our system. You can always ask a person to look at it.</li>
+    </ul>
+  </section>
+
+  <div class="cardfoot">
+    This card forms part of the gozy <a href="/terms/">Terms and Conditions</a>. Where a change reduces what you receive, we give you 14 days' notice and you may cancel before it takes effect.<br>
+    Version 2.0 · September 2026 · Questions? Message us on WhatsApp or email <a href="mailto:support@gozy.ai">support@gozy.ai</a>
+  </div>
+
+</div>
+<footer class="foot"><div>© 2026 gozy · Shirman Technologies FZ-LLC (renaming to Gozy Mobility Tech FZ-LLC)</div><div><a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a> · <a href="/trip-rules/">Trip Rules</a> · <a href="mailto:info@gozy.ai">info@gozy.ai</a></div></footer>
+</body>
+</html>

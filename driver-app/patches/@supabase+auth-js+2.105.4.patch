@@ -1,0 +1,92 @@
+diff --git a/node_modules/@supabase/auth-js/dist/main/GoTrueClient.js b/node_modules/@supabase/auth-js/dist/main/GoTrueClient.js
+index b614897..a9213ed 100644
+--- a/node_modules/@supabase/auth-js/dist/main/GoTrueClient.js
++++ b/node_modules/@supabase/auth-js/dist/main/GoTrueClient.js
+@@ -3758,7 +3758,28 @@ class GoTrueClient {
+             // will attempt to refresh the token with exponential backoff
+             return await (0, helpers_1.retryable)(async (attempt) => {
+                 if (attempt > 0) {
+-                    await (0, helpers_1.sleep)(200 * Math.pow(2, attempt - 1)); // 200, 400, 800, ...
++                    // Gozy Build 37: this wait is a JS timer, and timers are paused while the app is
++                    // off screen. The app releases the wait the moment it leaves the screen
++                    // (it calls every function in globalThis.__gozyAuthWaits, src/lib/supabase.ts), so
++                    // a renewal can never hang.
++                    await new Promise((accept) => {
++                        const waits = globalThis.__gozyAuthWaits || (globalThis.__gozyAuthWaits = []);
++                        let done = false;
++                        const finish = () => {
++                            if (done)
++                                return;
++                            done = true;
++                            const i = waits.indexOf(finish);
++                            if (i >= 0)
++                                waits.splice(i, 1);
++                            accept(null);
++                        };
++                        waits.push(finish);
++                        if (globalThis.__gozyBackground === true)
++                            finish();
++                        else
++                            setTimeout(finish, 200 * Math.pow(2, attempt - 1)); // 200, 400, 800, ...
++                    });
+                 }
+                 this._debug(debugName, 'refreshing attempt', attempt);
+                 return await (0, fetch_1._request)(this.fetch, 'POST', `${this.url}/token?grant_type=refresh_token`, {
+@@ -3768,6 +3789,11 @@ class GoTrueClient {
+                 });
+             }, (attempt, error) => {
+                 const nextBackOffInterval = 200 * Math.pow(2, attempt);
++                // Gozy Build 37: the wait before a retry is a JS timer, and timers are paused
++                // while the app is off screen — a retry would then hang every later call.
++                // Off screen: no retry here; the app's next call simply tries again.
++                if (globalThis.__gozyBackground === true)
++                    return false;
+                 return (error &&
+                     (0, errors_1.isAuthRetryableFetchError)(error) &&
+                     // retryable only if the request can be sent before the backoff overflows the tick duration
+diff --git a/node_modules/@supabase/auth-js/dist/module/GoTrueClient.js b/node_modules/@supabase/auth-js/dist/module/GoTrueClient.js
+index d673c08..22e203b 100644
+--- a/node_modules/@supabase/auth-js/dist/module/GoTrueClient.js
++++ b/node_modules/@supabase/auth-js/dist/module/GoTrueClient.js
+@@ -3755,7 +3755,28 @@ class GoTrueClient {
+             // will attempt to refresh the token with exponential backoff
+             return await retryable(async (attempt) => {
+                 if (attempt > 0) {
+-                    await sleep(200 * Math.pow(2, attempt - 1)); // 200, 400, 800, ...
++                    // Gozy Build 37: this wait is a JS timer, and timers are paused while the app is
++                    // off screen. The app releases the wait the moment it leaves the screen
++                    // (it calls every function in globalThis.__gozyAuthWaits, src/lib/supabase.ts), so
++                    // a renewal can never hang.
++                    await new Promise((accept) => {
++                        const waits = globalThis.__gozyAuthWaits || (globalThis.__gozyAuthWaits = []);
++                        let done = false;
++                        const finish = () => {
++                            if (done)
++                                return;
++                            done = true;
++                            const i = waits.indexOf(finish);
++                            if (i >= 0)
++                                waits.splice(i, 1);
++                            accept(null);
++                        };
++                        waits.push(finish);
++                        if (globalThis.__gozyBackground === true)
++                            finish();
++                        else
++                            setTimeout(finish, 200 * Math.pow(2, attempt - 1)); // 200, 400, 800, ...
++                    });
+                 }
+                 this._debug(debugName, 'refreshing attempt', attempt);
+                 return await _request(this.fetch, 'POST', `${this.url}/token?grant_type=refresh_token`, {
+@@ -3765,6 +3786,11 @@ class GoTrueClient {
+                 });
+             }, (attempt, error) => {
+                 const nextBackOffInterval = 200 * Math.pow(2, attempt);
++                // Gozy Build 37: the wait before a retry is a JS timer, and timers are paused
++                // while the app is off screen — a retry would then hang every later call.
++                // Off screen: no retry here; the app's next call simply tries again.
++                if (globalThis.__gozyBackground === true)
++                    return false;
+                 return (error &&
+                     isAuthRetryableFetchError(error) &&
+                     // retryable only if the request can be sent before the backoff overflows the tick duration

@@ -1,0 +1,4 @@
+# Netlify — Trip Rules was renamed Ride Rules (B4, Nov 2026); old links keep working.
+# "!" = redirect even while the old trip-rules folder is still in the upload.
+/trip-rules     /ride-rules/    301!
+/trip-rules/*   /ride-rules/    301!

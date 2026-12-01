@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Payment · gozy</title>
+<link rel="icon" href="/images/favicon.png">
+<script src="/config.js"></script>
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/pay.css">
+<link rel="stylesheet" href="/css/responsive.css">
+<style>
+#express-wrap{position:relative}
+#express-wrap.locked #express-element{opacity:.35;filter:grayscale(1);pointer-events:none}
+#express-wrap.locked::after{content:"";position:absolute;inset:0 0 auto 0;height:48px;cursor:not-allowed}
+.lockhint{margin:8px 0 10px;font-size:13px;color:var(--muted)}
+.lockhint b{color:var(--ink)}
+#pay:disabled{background:var(--muted-soft);box-shadow:none;cursor:not-allowed}
+</style>
+</head>
+<body data-page="pay">
+<header class="nav">
+  <a class="brand" href="/"><img class="m" src="/images/gozy-mark.png" alt=""><img class="w" src="/images/wordmark-teal.png" alt="gozy"></a>
+  <div class="steps"><span class="done"><i>✓</i>Package</span><i class="sep"></i><span class="on"><i>2</i>Payment</span><i class="sep"></i><span><i>3</i>Go easy</span></div>
+</header>
+<main class="wrap">
+  <section>
+    <div class="eyebrow">Step 02 · Payment</div>
+    <h1>Pay once. <em>Go easy for 30 days.</em></h1>
+    <p class="lede" id="lede-p">Your founding-member price is applied. Pay securely with card, Apple Pay or Google Pay, and your driver is one message away.</p>
+    <div class="sum">
+      <div class="accent"></div>
+      <div class="top"><span class="name" id="s-name">…</span><span class="fm" id="s-tier">Founding member</span></div>
+      <div class="incl" id="s-incl"></div>
+      <div class="line"><span id="s-plan-line">Plan</span><span id="s-list"></span></div>
+      <div class="line disc"><span><span id="s-dname">Founding-member discount</span><span class="code" id="s-code"></span></span><span id="s-disc"></span></div>
+      <div class="tot"><span class="k">Total today</span><span class="v"><small>AED</small><span id="s-total"></span></span></div>
+      <div class="sub-line"><span>Starts</span><span id="s-valid"></span></div>
+      <div class="renew">One-time payment · <b>no auto-renewal</b><br>Ride tokens don't roll over to the next month</div>
+    </div>
+    <a class="back" id="back" href="/start/">← Change package or code</a>
+  </section>
+  <section>
+    <div class="card">
+      <div class="head"><h2>Payment</h2><span class="secure">Secured by Stripe</span></div>
+      <div class="fld two">
+        <div><label for="cemail">Email<i class="req">*</i> <span>for your receipt</span></label><input id="cemail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" maxlength="120" required></div>
+        <div><label for="cname">Full name<i class="req">*</i> <span>as on the card</span></label><input id="cname" type="text" autocomplete="cc-name" placeholder="First and last name" maxlength="80" required></div>
+      </div>
+      <label class="agree" for="agree"><input type="checkbox" id="agree"><span><i class="req">*</i> I agree to the gozy <a href="/terms/" target="_blank" rel="noopener">Terms and Conditions</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>. 30-day package, no auto-renewal. Receipt by email.</span></label>
+      <div class="err" id="err" hidden></div>
+      <p class="lockhint" id="lockhint">🔒 Fill in your <b>email</b>, <b>full name</b> and tick the box to pay.</p>
+      <div id="express-wrap" class="locked" hidden><div id="express-element"></div><div class="or"><span>or pay with card</span></div></div>
+      <div id="payment-element"><div class="loading">Preparing secure payment…</div></div>
+      <button id="pay" disabled>Pay</button>
+      <div class="trust"><span>256-bit encryption</span><span>3-D Secure</span><span>No card stored by gozy</span></div>
+    </div>
+  </section>
+</main>
+<script src="https://js.stripe.com/dahlia/stripe.js"></script>
+<script>
+/* gozy /pay — Stripe Checkout Session in Elements mode (Payment Element on our page).
+   CONFIG: set API_BASE (backend URL) and STRIPE_PK (publishable key: pk_test_… then pk_live_…). */
+var API_BASE  = window.GOZY.API_BASE;
+var STRIPE_PK = window.GOZY.STRIPE_PK;
+
+(function(){
+  var q=new URLSearchParams(location.search), plan=q.get('plan'), code=(q.get('code')||'').toUpperCase();
+  var $=function(id){return document.getElementById(id)};
+  function f(n){return Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+  function fail(msg){$('payment-element').innerHTML='';$('err').hidden=false;$('err').textContent=msg;$('pay').disabled=true;}
+  if(!plan||!code){location.replace('/start/');return;}
+  $('back').href='/start/?plan='+encodeURIComponent(plan)+'&ref='+encodeURIComponent(code);
+
+  var appearance={theme:'stripe',variables:{colorPrimary:'#1F7A82',colorText:'#0E1F22',colorTextSecondary:'#5C6F72',colorBackground:'#FFFFFF',colorDanger:'#B8453F',fontFamily:'"DM Sans","General Sans",-apple-system,Arial,sans-serif',fontSizeBase:'14px',borderRadius:'10px',spacingUnit:'3px'},
+    rules:{'.Input':{border:'1.5px solid #D8E0E0',boxShadow:'none',padding:'10px 12px',backgroundColor:'#F1EFE9'},'.Input:focus':{border:'1.5px solid #1F7A82',boxShadow:'0 0 0 4px rgba(46,160,168,.15)',backgroundColor:'#FBFAF7'},'.Label':{fontWeight:'500',color:'#1A2F33',fontSize:'12.5px',textTransform:'uppercase',letterSpacing:'.02em'},'.Tab':{border:'1.5px solid #D8E0E0',boxShadow:'none'},'.Tab--selected':{border:'1.5px solid #1F7A82',backgroundColor:'#E2EEEC'}}};
+
+  var checkout=null, total=0;
+
+  // 1. Ask the backend for a Checkout session. It re-validates the invite code and computes every amount.
+  // B4: this tab's own id — a refresh gets its own open payment back, never another person's
+  var ref='';try{ref=sessionStorage.getItem('gozy_pay_ref')||'';}catch(e){}
+  if(!/^[A-Za-z0-9_-]{16,64}$/.test(ref)){ref='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8);try{sessionStorage.setItem('gozy_pay_ref',ref);}catch(e){}}
+  var clientSecret=fetch(API_BASE+'/api/web/checkout/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan:plan,invite_code:code,client_ref:ref})})
+  .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Could not start payment.');return j;})})
+  .then(function(s){
+    if(s.already_paid){location.replace('/welcome/?session='+encodeURIComponent(s.session_id));throw new Error('Payment received — opening your welcome page…');}   // paid already (refresh before the webhook)
+    var m=s.summary; total=m.total;
+    $('s-name').textContent=m.plan_name;
+    $('s-tier').textContent=m.tier==='founding'?'Founding member':'Invited';
+    $('s-dname').textContent=m.tier==='founding'?'Founding-member discount':'Invite discount';
+    $('s-incl').innerHTML='<b>'+m.trips+'</b> ride tokens · <b>'+Number(m.km).toLocaleString('en-US')+'</b> km mileage pool · <b>'+m.days+'</b> days';
+    $('s-plan-line').textContent=m.plan_name+' package';
+    $('s-list').textContent='AED '+f(m.list);
+    if(m.discount>0&&m.invite_code){$('s-code').textContent=m.invite_code+' · '+(m.special?'special price':m.discount_pct+'%');$('s-disc').textContent='− AED '+f(m.discount);}
+    else{$('s-disc').parentNode.hidden=true;}                       // B4: a renewal of a member who joined without a code
+    if(m.kind==='renew'){$('s-tier').textContent=m.member?'Renewal · '+m.member.ref:'Renewal';$('lede-p').textContent='Your renewal'+(m.discount>0?' price is applied':'')+'. Pay securely with card, Apple Pay or Google Pay.';}
+    else if(!(m.discount>0)){$('lede-p').textContent='Pay securely with card, Apple Pay or Google Pay, and your driver is one message away.';}
+    $('s-total').textContent=f(m.total);
+    // B4: a renewal of a running package starts the day after it ends; everyone else picks the day next, on /welcome
+    $('s-valid').textContent=(m.kind==='renew'&&m.start_chosen&&m.starts_label)?m.starts_label+' – '+m.last_label+' · the day after your package ends':'30 days from the start date you choose next';
+    $('pay').textContent='Pay AED '+f(m.total);
+    return s.client_secret;
+  });
+
+  // 2. Mount Stripe's Payment Element (cards + Apple Pay + Google Pay in one box).
+  try{
+    var stripe=Stripe(STRIPE_PK);
+    checkout=stripe.initCheckoutElementsSdk({clientSecret:clientSecret,elementsOptions:{appearance:appearance}});
+    // One-click wallets (Apple Pay incl. Chrome/Edge on Mac via QR code, Google Pay). Shown only when the browser has one.
+    try{
+      var xe=checkout.createExpressCheckoutElement({paymentMethods:{applePay:'always',googlePay:'always',link:'never'},buttonType:{applePay:'check-out',googlePay:'checkout'},buttonHeight:44,layout:{maxColumns:2,maxRows:1}});
+      xe.on('availablepaymentmethodschange',function(ev){$('express-wrap').hidden=!(ev&&ev.paymentMethods);});
+      xe.on('confirm',function(ev){$('err').hidden=true;if(!agreed())return;var em=holderEmail(),nm=holderName();
+        if(!em){$('err').hidden=false;$('err').textContent='Please enter your email for the receipt first.';$('cemail').focus();return;}
+        if(!nm){$('err').hidden=false;$('err').textContent='Please enter your full name first.';$('cname').focus();return;}
+        checkout.loadActions().then(function(r){return r.actions.confirm({expressCheckoutConfirmEvent:ev,email:em});}).then(function(res){
+        if(res&&res.error&&res.error.type!=='card_error'&&res.error.type!=='validation_error'){$('err').hidden=false;$('err').textContent=res.error.message;}
+      }).catch(function(e){$('err').hidden=false;$('err').textContent=e.message||'Something went wrong. Please try again.';});});
+      xe.mount('#express-element');
+    }catch(e){console.warn('express checkout unavailable',e);}
+    function agreed(){if($('agree').checked){$('err').hidden=true;return true;}$('err').hidden=false;$('err').textContent='Please tick the box to agree to the Terms and Conditions and Privacy Policy.';$('agree').focus();return false;}
+    function holderEmail(){var v=$('cemail').value.trim();return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)?v:null;}
+    function holderName(){var v=$('cname').value.replace(/\s+/g,' ').trim();return v.split(' ').length>=2&&v.length>=3?v:null;}
+    var peReady=false;
+    function gateForm(){var okAll=!!(holderEmail()&&holderName()&&$('agree').checked);
+      $('express-wrap').classList.toggle('locked',!okAll);$('lockhint').hidden=okAll;$('pay').disabled=!(okAll&&peReady);}
+    ['cemail','cname'].forEach(function(id){$(id).addEventListener('input',gateForm)});$('agree').addEventListener('change',gateForm);
+    var pe=checkout.createPaymentElement({layout:{type:'accordion',radios:'never',spacedAccordionItems:false},fields:{billingDetails:{name:'never',address:'never'}}});
+    pe.on('ready',function(){var l=$('payment-element').querySelector('.loading');if(l)l.remove();peReady=true;gateForm();});
+    pe.mount('#payment-element');
+    clientSecret.catch(function(e){fail(e.message||'Could not start payment. Please go back and try again.');});
+  }catch(e){fail('Payment could not be loaded. Please try again.');}
+
+  // 3. Pay. On success Stripe sends the browser to the return_url set by the backend (/welcome?session=…).
+  $('pay').addEventListener('click',function(){
+    $('err').hidden=true;if(!agreed())return;
+    var em=holderEmail(),nm=holderName();
+    if(!em){$('err').hidden=false;$('err').textContent='Please enter a valid email for your receipt.';$('cemail').focus();return;}
+    if(!nm){$('err').hidden=false;$('err').textContent='Please enter your full name (first and last) as on the card.';$('cname').focus();return;}
+    $('pay').disabled=true;$('pay').textContent='Processing…';$('err').hidden=true;
+    checkout.loadActions().then(function(r){return r.actions.confirm({email:em,billingAddress:{name:nm,address:{country:'AE'}}});}).then(function(res){
+      if(res&&res.error){if(res.error.type!=='card_error'&&res.error.type!=='validation_error'){$('err').hidden=false;$('err').textContent=res.error.message;}$('pay').disabled=false;$('pay').textContent='Pay AED '+f(total);}
+    }).catch(function(e){$('err').hidden=false;$('err').textContent=e.message||'Something went wrong. Please try again.';$('pay').disabled=false;$('pay').textContent='Pay AED '+f(total);});
+  });
+})();
+</script>
+</body>
+</html>

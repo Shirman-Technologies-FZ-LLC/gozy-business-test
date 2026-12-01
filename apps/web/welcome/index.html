@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Welcome · gozy</title>
+<link rel="icon" href="/images/favicon.png">
+<script src="/config.js"></script>
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/welcome.css">
+<link rel="stylesheet" href="/css/responsive.css">
+<style>
+.cal{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px 14px;margin-top:6px}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-h b{font-family:var(--display);font-weight:800;font-size:16px}
+.cal-nav{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:16px}
+.cal-nav:disabled{opacity:.3;cursor:default}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-variant-numeric:tabular-nums}
+.cal-g .dn{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--muted);padding:2px 0}
+.cal-g button{border:0;background:transparent;border-radius:9px;padding:7px 0;font:500 14px var(--sans);color:var(--ink);cursor:pointer}
+.cal-g button:hover:not(:disabled):not(.sel):not(.end){background:var(--mint)}
+.cal-g button:disabled{color:var(--muted-soft);cursor:default}
+.cal-g button.in{background:var(--mint);border-radius:0}
+.cal-g button.sel{background:var(--teal);color:#fff;font-weight:700;border-radius:9px}
+.cal-g button.end{background:var(--teal-deep);color:#fff;border-radius:9px}
+.cal-sum{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--mint);border:1px solid var(--teal-soft);font-size:15px}
+.cal-sum b{color:var(--teal-deep)}.cal-sum.bad{background:#FBECEB;border-color:#E9B8B4;color:#8A2E28}.cal-we{display:block;margin-top:4px;font-size:13.5px;color:var(--ink-soft)}
+</style>
+</head>
+<body data-page="welcome">
+<header class="nav">
+  <a class="brand" href="/"><img class="m" src="/images/gozy-mark.png" alt=""><img class="w" src="/images/wordmark-teal.png" alt="gozy"></a>
+  <div class="steps"><span class="done"><i>✓</i>Package</span><i class="sep"></i><span class="done"><i>✓</i>Payment</span><i class="sep"></i><span class="on"><i>3</i>Go easy</span></div>
+</header>
+<main class="wrap">
+  <section>
+    <div class="eyebrow">Step 03 · You're in</div>
+    <h1>Welcome to <img class="h1-logo" src="/images/wordmark-teal.png" alt="gozy"><em>, habibi.</em></h1>
+    <p class="lede" id="lede-w">Connect your WhatsApp and your driver is one message away. You can let gozy know you faster by saving your places.</p>
+    <div class="pay-banner wait" id="pay-banner" role="status" aria-live="polite">
+      <i class="pb-ic" id="pb-ic">…</i>
+      <div><b id="pb-h">Confirming your payment…</b><span id="pb-s">This usually takes a few seconds.</span></div>
+    </div>
+    <div class="paid">
+      <span class="ok" id="pd-ok"><i>✓</i>Confirming your payment…</span>
+      <div class="row"><b id="pd-plan">—</b><span class="v big" id="pd-incl"></span></div>
+      <div class="row"><span id="pd-dlbl">Founding-member discount</span><span class="v" id="pd-disc">—</span></div>
+      <div class="row"><span id="pd-vlbl">Starts</span><span class="v" id="pd-valid">—</span></div>
+      <div class="row gidrow" id="pd-gidrow" hidden><span>Your gozy ID</span><span class="v gid" id="pd-gid"></span></div>
+      <div class="tot"><span>Paid today</span><span class="p" id="pd-total">—</span></div>
+      <div class="row rc"><span id="pd-inv">One-time payment · no auto-renewal</span><span class="v" id="pd-mail"></span></div>
+    </div>
+  </section>
+
+  <section>
+    <!-- 1 · WhatsApp -->
+    <div class="card" id="c-wa">
+      <div class="head"><span class="n" id="n1">1</span><h2>Please connect your WhatsApp</h2><span class="req" id="req1">Required</span></div>
+      <p class="sub" id="wa-sub">The number gozy talks to for bookings, confirmations and tracking links. We send a one-time password (OTP) on WhatsApp to check it's yours.</p>
+      <div id="wa1">
+        <label for="fn">How should gozy call you?</label>
+        <div class="name-wrap">
+          <select id="ttl" aria-label="Title"><option value="">No title</option><option>Mr</option><option>Mrs</option><option>Ms</option><option>Dr</option></select>
+          <input id="fn" type="text" placeholder="Name or surname" autocomplete="name">
+        </div>
+        <label for="ph" style="margin-top:14px">WhatsApp number</label>
+        <div class="phone-wrap">
+          <select id="cc" aria-label="Country code"><option value="+971" selected>🇦🇪 +971 · UAE</option><option value="+966">🇸🇦 +966 · Saudi Arabia</option><option value="+974">🇶🇦 +974 · Qatar</option><option value="+965">🇰🇼 +965 · Kuwait</option><option value="+973">🇧🇭 +973 · Bahrain</option><option value="+968">🇴🇲 +968 · Oman</option><option value="+44">🇬🇧 +44 · UK</option><option value="+1">🇺🇸 +1 · US / Canada</option><option value="+91">🇮🇳 +91 · India</option><option value="+92">🇵🇰 +92 · Pakistan</option><option value="+63">🇵🇭 +63 · Philippines</option><option value="+20">🇪🇬 +20 · Egypt</option><option value="+7">🇷🇺 +7 · Russia</option><option value="other">Other country…</option></select>
+          <input id="ph" type="tel" inputmode="tel" placeholder="50 123 4567" autocomplete="tel-national">
+          <button class="btn btn-primary" id="send" type="button">Send OTP</button>
+        </div>
+        <div class="msg" id="m1" role="status" aria-live="polite"></div>
+      </div>
+      <div id="wa2" hidden>
+        <div class="sent"><span class="chk">✓</span><span>OTP sent on WhatsApp to <b id="num">+971 50 123 4567</b> · <button class="btn-link" id="edit">Change</button></span></div>
+        <label id="otp-label" for="otp-first">Enter the 6-digit OTP</label>
+        <div class="otp" id="otp" role="group" aria-labelledby="otp-label"><input id="otp-first" maxlength="6" inputmode="numeric" autocomplete="one-time-code" aria-label="Code digit 1 of 6"><input maxlength="1" inputmode="numeric" aria-label="Code digit 2 of 6"><input maxlength="1" inputmode="numeric" aria-label="Code digit 3 of 6"><input maxlength="1" inputmode="numeric" aria-label="Code digit 4 of 6"><input maxlength="1" inputmode="numeric" aria-label="Code digit 5 of 6"><input maxlength="1" inputmode="numeric" aria-label="Code digit 6 of 6"></div>
+        <div class="msg" id="m2" role="status" aria-live="polite"></div>
+        <div class="cta2"><button class="btn btn-primary" id="verify" type="button" disabled>Confirm OTP <span aria-hidden="true">→</span></button></div>
+        <div class="hint"><span id="rs">Resend in <b id="cnt">30</b>s</span><button class="btn-link" id="resend" hidden>Resend OTP</button> · The OTP is in your WhatsApp chat with gozy.</div>
+      </div>
+      <div id="wa5" hidden>
+        <div class="sent"><span class="chk">✓</span><span><b id="num5">Mr Alishir · +971 50 123 4567</b> · <button class="btn-link" id="edit5" type="button">Change</button></span></div>
+      </div>
+      <div id="wa3" hidden>
+        <div class="rowA"><span class="wa-ic"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.4 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.1-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .7.5.2.6.8 2 .9 2.1.1.1.1.3 0 .5l-.4.6-.3.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.6.3 0 .2 0 .7-.2 1.3z"/></svg></span><span class="num" id="num2">+971 50 123 4567</span><span class="ok">✓ Connected</span><button class="btn-link" type="button" id="edit2">Change</button></div>
+      </div>
+
+      <label class="mk" for="mkt"><input type="checkbox" id="mkt"><span><span class="mk-saved" id="mk-saved" hidden>Saved ✓</span><b>Keep me posted by email.</b> Occasional gozy news, member offers and new perks.<br><b>We never send marketing news or offers on WhatsApp</b> — your WhatsApp is for bookings only. Unsubscribe any time.</span></label>
+    </div>
+
+    <!-- 2 · Places -->
+    <!-- 2 · Start date (B4) -->
+    <div class="card dim" id="c-sd" inert>
+      <div class="head"><span class="n">2</span><h2>When do you want to start?</h2><span class="req">Required</span></div>
+      <p class="sub">Your 30 days start on this day. Pick any day from the day after tomorrow — you can change it on WhatsApp until your package starts.</p>
+      <div class="cal" id="cal">
+        <div class="cal-h"><button type="button" class="cal-nav" id="cal-prev" aria-label="Previous month">‹</button><b id="cal-m"></b><button type="button" class="cal-nav" id="cal-next" aria-label="Next month">›</button></div>
+        <div class="cal-g" id="cal-g"></div>
+      </div>
+      <div class="cal-sum" id="cal-sum" hidden></div>
+    </div>
+
+    <div class="card dim" id="c-pl" inert>
+      <div class="head"><span class="n">3</span><h2>Your home and office</h2><span class="req opt">Helps set your commute</span></div>
+      <p class="sub">gozy uses them for your Monday–Friday commute. Add school or gym too if you like. You can also send them later on WhatsApp.</p>
+      <div id="places">
+        <div class="place"><span class="tag on">🏠 Home</span><div class="addr"><input placeholder="Search on Google Maps — address, building, area…" data-i="0"><span class="pin">📍</span></div><button class="x" type="button" aria-label="Remove">×</button></div>
+        <div class="place"><span class="tag on">💼 Office</span><div class="addr"><input placeholder="Search on Google Maps — address, building, area…" data-i="1"><span class="pin">📍</span></div><button class="x" type="button" aria-label="Remove">×</button></div>
+      </div>
+      <div class="tags"><button type="button" data-t="🎒 School">+ School</button><button type="button" data-t="🏋️ Gym">+ Gym</button><button type="button" data-t="👨‍👩‍👧 Parents">+ Parents</button><button type="button" data-t="📍 Other" class="own">+ Your own tag</button></div>
+      <div class="acts"><button class="btn btn-primary" id="save" type="button"><span id="save-lbl">Save places and finish</span> <span aria-hidden="true">→</span></button><button class="btn btn-ghost" id="skip" type="button">Skip for now</button></div>
+      <div id="pl-done" hidden><div class="sent"><span class="chk">✓</span><span><b id="pl-sum">Places saved</b> · <button class="btn-link" id="pl-edit" type="button">Edit</button></span></div></div>
+    </div>
+
+    <!-- 3 · Say hi (ACTIVATION_MODE=whatsapp: the last step) -->
+    <div class="card" id="c-act" hidden>
+      <div class="head"><span class="n">4</span><h2>Say hi to gozy on WhatsApp</h2><span class="req">Last step</span></div>
+      <p class="sub">Tap the button — the message is ready. Send it from <b id="act-from">your number</b> and you're in. Everything from here happens on WhatsApp.</p>
+      <div class="wa-box act-box">
+        <div class="wa-left">
+          <div class="wa-lbl">Your message</div>
+          <div class="act-msg" id="act-text">Hi gozy, activate DR83721-1 · K7Q2M</div>
+          <div class="wa-hint">Don't change the code — it links this chat to your payment.</div>
+          <a class="btn btn-wa" id="act-link" style="padding:16px 26px;font-size:18px" href="#" target="_blank" rel="noopener">Open WhatsApp and say hi <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="wa-qr"><div id="act-qr" aria-label="QR code that opens WhatsApp with the message"></div><span>On a computer? Scan with your phone</span></div>
+      </div>
+      <div class="hint act-wait"><span class="act-dot"></span>Waiting for your message… this page updates by itself.</div>
+    </div>
+
+    <!-- 3 · Done -->
+    <div class="card done" id="c-done" hidden>
+      <div class="head"><span class="n done">✓</span><h2>All set. Go easy, habibi.</h2></div>
+      <p class="sub">Everything from here happens on WhatsApp. Open the chat, say hi, and gozy walks you through your first booking.<br><b class="key">Talk to gozy the way you would talk to your own driver.</b></p>
+      <div class="wa-box">
+        <div class="wa-left">
+          <div class="wa-lbl">gozy on WhatsApp</div>
+          <div class="wa-num">+971 55 652 0110</div>
+          <div class="wa-hint">Save it as <b>gozy</b> — this is the only number gozy uses.</div>
+          <a class="btn btn-wa" style="padding:16px 26px;font-size:18px" href="https://wa.me/971556520110?text=Hi%20gozy" target="_blank" rel="noopener">Open WhatsApp and say hi <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="wa-qr"><img src="/images/whatsapp-qr.png" alt="QR code to open gozy on WhatsApp"><span>On a computer? Scan with your phone</span></div>
+      </div>
+      <div class="wa-foot"><a href="/">Back to gozy.ai</a></div>
+    </div>
+  </section>
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var API=window.GOZY.API_BASE, MAPS_KEY=window.GOZY.GOOGLE_MAPS_KEY||'';
+  var session=new URLSearchParams(location.search).get('session')||'';
+  if(!/^[0-9a-f-]{36}$/i.test(session)){location.replace('/start/');return;}
+  function post(path,body){return fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Please try again.');return j;})});}
+  function fmt(n){return Number(n).toLocaleString('en-US')}
+  var cc=$('cc');function ccv(){return cc.value==='other'?'+':cc.value}
+  function phoneShown(){var v=$('ph').value.trim();return cc.value==='other'?(v.charAt(0)==='+'?v:'+'+v):ccv()+' '+v;}
+  // "Other country…": the number box takes the full international number
+  cc.addEventListener('change',function(){var other=cc.value==='other';$('ph').placeholder=other?'+44 7700 900123 — with country code':'50 123 4567';if(other)$('ph').focus();});
+  function phoneOk(){var d=$('ph').value.replace(/\D/g,'');if(cc.value==='other')return d.length>=9&&d.length<=15;return d.length>=7;}
+  function phoneDigits(){return (ccv()+$('ph').value).replace(/\D/g,'')}
+
+  // ── paid card: poll until paid (webhook usually lands within seconds) ──
+  var paid=false, polls=0, verifiedAlready=false;
+  function setGid(g){if(!g)return;$('pd-gidrow').hidden=false;$('pd-gid').textContent=g;}
+  function banner(cls,ic,h,sub){var b=$('pay-banner');b.className='pay-banner '+cls;$('pb-ic').textContent=ic;$('pb-h').textContent=h;$('pb-s').textContent=sub;}
+  function fillCard(j){var m=j.summary;$('pd-plan').textContent=m.plan_name;$('pd-incl').innerHTML='<b>'+m.trips+'</b> ride tokens · <b>'+fmt(m.km)+'</b> km · <b>'+m.days+'</b> days';
+    $('pd-dlbl').textContent=m.special?'Special price':m.tier==='founding'?'Founding-member discount':'Invite discount';$('pd-disc').textContent=(m.special?'':m.discount_pct+'% · ')+m.invite_code;
+    $('pd-dlbl').parentNode.hidden=!(m.discount>0&&m.invite_code);   // B4: a renewal without a join code has no discount
+    if(m.start_chosen&&m.starts_label){$('pd-valid').textContent=m.starts_label+' – '+m.last_label;if(m.start_ymd&&!window.__sdPicked&&window.gozyStartRestore&&m.kind!=='renew')window.gozyStartRestore(m.start_ymd);}
+    else if(!window.__sdPicked)$('pd-valid').textContent='Choose your start date →';$('pd-total').textContent='AED '+fmt(m.total);$('pd-mail').textContent=j.email?'Receipt sent to '+j.email:'';}
+  function poll(){fetch(API+'/api/web/checkout/'+session+'/status',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+      if(j.summary)fillCard(j);if(j.gozy_id)setGid(j.gozy_id);
+      if(j.start&&window.gozyStartBounds)window.gozyStartBounds(j.start.earliest,j.start.latest);
+      if(j.kind==='renew'){renewMode(j);return;}   // B4: renewal with the gozy ID — no WhatsApp connect, no places
+      applyMode(j.activation_mode);
+      if(j.status==='paid'||j.status==='verified'){paid=true;$('pd-ok').innerHTML='<i>✓</i>Paid · '+(j.summary.tier==='founding'?'Founding member':'Invited');
+        banner('ok','✓','Payment successful','AED '+fmt(j.summary.total)+' · '+j.summary.plan_name+' · '+(j.email?'receipt sent to '+j.email:'receipt on its way by email'));
+        if(j.status==='verified'){verifiedAlready=true;showConnected(j.otp_phone||'',j.gozy_id||'');}
+        else if(j.activation&&!prepared){afterPrepare(j.activation.text,j.activation.link,(j.activation.contact_name?j.activation.contact_name+' · ':'')+(j.otp_phone||''));if(j.summary&&j.summary.start_chosen&&!$('pl-done').hidden)showSayHi();}
+        return;}
+      if(j.status==='expired'||j.status==='refunded'){$('pd-ok').innerHTML='<i>!</i>This payment did not complete';banner('bad','!','Payment not completed','Nothing was charged. Please start again from gozy.ai/start.');$('m1').textContent='Please start again from gozy.ai/start.';$('m1').className='msg bad';return;}
+      polls++; if(polls<15)setTimeout(poll,2000); else {$('pd-ok').innerHTML='<i>…</i>Still confirming — this can take a minute';banner('wait','…','Still confirming your payment','This can take a minute. If you were charged, your plan is safe — we will confirm it here.');setTimeout(poll,10000);}
+    }).catch(function(){polls++;setTimeout(poll,3000);});}
+  // ── B4: renewal (gozy ID typed on /start) ──
+  var renewShown=false;
+  function renewDone(a,b){$('c-sd').hidden=true;$('c-wa').hidden=true;$('c-pl').hidden=true;$('c-act').hidden=true;
+    if(a)$('pd-valid').textContent=a+(b?' – '+b:'');
+    $('c-done').querySelector('h2').textContent='Renewed. Go easy, habibi.';
+    $('c-done').querySelector('.sub').innerHTML='Your new package starts on <b class="key"></b>. gozy has sent you a confirmation on WhatsApp — everything else stays as it is.';
+    $('c-done').querySelector('.sub .key').textContent=a||'the day after your package ends';
+    $('c-done').hidden=false;}
+  function renewMode(j){var m=j.summary;
+    $('c-wa').hidden=true;$('c-pl').hidden=true;$('c-act').hidden=true;
+    $('lede-w').textContent='Your renewal is paid. Same driver, same commute — your new 30 days follow your current package.';
+    if(j.member)setGid(j.member.ref);
+    if(j.status==='paid'||j.status==='verified'){paid=true;$('pd-ok').innerHTML='<i>✓</i>Paid · Renewal';
+      banner('ok','✓','Payment successful','AED '+fmt(m.total)+' · '+m.plan_name+' · '+(j.email?'receipt sent to '+j.email:'receipt on its way by email'));
+      if(j.renew&&j.renew.needs_date){if(renewShown)return;renewShown=true;
+        $('c-sd').classList.remove('dim');$('c-sd').removeAttribute('inert');$('c-sd').querySelector('.n').textContent='1';
+        $('c-sd').querySelector('.sub').textContent='Your last package has ended. Your new 30 days start on this day — pick any day from the day after tomorrow.';
+        window.gozyAfterStart=function(r){renewDone(r.starts_on,r.last_day);};
+        $('c-sd').scrollIntoView({behavior:'smooth',block:'start'});return;}
+      if(j.status==='verified'||m.start_chosen){renewDone(m.starts_label,m.last_label);return;}
+      setTimeout(poll,2000);return;}   // being applied — look again in a moment
+    if(j.status==='expired'||j.status==='refunded'){$('pd-ok').innerHTML='<i>!</i>This payment did not complete';banner('bad','!','Payment not completed','Nothing was charged. Please start again from gozy.ai/start.');return;}
+    polls++;setTimeout(poll,polls<15?2000:10000);}
+  poll();
+
+  var timer;function startTimer(){var n=30;$('cnt').textContent=n;$('rs').hidden=false;$('resend').hidden=true;clearInterval(timer);timer=setInterval(function(){n--;$('cnt').textContent=n;if(n<=0){clearInterval(timer);$('rs').hidden=true;$('resend').hidden=false;}},1000);}
+  // ── activation mode: 'whatsapp' (customer says hi from their number) or 'otp' (code typed here) ──
+  var mode='', prepared=false, actTimer=null;
+  function applyMode(m){if(!m||mode===m)return;mode=m;
+    if(m==='whatsapp'){$('send').textContent='Continue →';$('wa-sub').textContent='The number gozy talks to for bookings, confirmations and tracking links. Next, you say hi to gozy on WhatsApp from that number — that is how we know it\'s yours.';}
+    else{$('send').textContent='Send OTP';}}
+  function qr(link){var box=$('act-qr');box.innerHTML='';function draw(){try{new QRCode(box,{text:link,width:136,height:136,correctLevel:QRCode.CorrectLevel.M});}catch(e){}}
+    if(window.QRCode){draw();return;}var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';sc.onload=draw;document.head.appendChild(sc);}
+  // whatsapp mode, step 1 done: collapse card 1, open places (card 2); card 3 waits until places are saved or skipped
+  var actText='',actLink='',actWho='';
+  function afterPrepare(text,link,who){prepared=true;actText=text;actLink=link;actWho=who||'';
+    if(who)$('num5').textContent=who;$('wa1').hidden=true;$('wa2').hidden=true;$('wa5').hidden=false;
+    $('c-sd').classList.remove('dim');$('c-sd').removeAttribute('inert');$('save-lbl').textContent='Save places and continue';
+    if(!$('pl-done').hidden)showSayHi();}
+  // whatsapp mode, step 3: the message, the button, the QR; poll until the message arrives
+  // places done first (keyboard), date saved after → Say hi now
+  window.gozyDateSaved=function(){if(mode==='whatsapp'&&prepared&&!verified&&!$('pl-done').hidden)showSayHi();};
+  function showSayHi(){if(!actLink||!window.__sdPicked)return;   // B4: never before a start date is saved
+    $('act-text').textContent=actText;$('act-link').href=actLink;qr(actLink);
+    var ph=(actWho.split(' · ')[1]||'').trim();if(ph)$('act-from').textContent=ph;
+    $('c-act').hidden=false;$('c-act').scrollIntoView({behavior:'smooth',block:'start'});
+    clearInterval(actTimer);actTimer=setInterval(function(){fetch(API+'/api/web/checkout/'+session+'/status',{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+      if(j.status==='verified'){clearInterval(actTimer);$('num2').textContent=(j.activation&&j.activation.contact_name?j.activation.contact_name+' · ':'')+(j.otp_phone||'');showConnected(j.otp_phone||'',j.gozy_id||'');
+        var late=$('pl-done').hidden?collect():[];   // typed but not yet saved → save now, then finish
+        if(late.length){post('/api/web/places',{session:session,places:late}).catch(function(){}).then(function(){showDone(late.map(function(p){return p.label}));});}
+        else showDone(savedNames);}
+    }).catch(function(){});},5000);}
+  function prepare(){
+    $('m1').textContent='Saving…';$('m1').className='msg';$('send').disabled=true;
+    post('/api/web/activate/prepare',{session:session,phone:phoneDigits(),name:$('fn').value.trim(),title:$('ttl').value,marketing_email:$('mkt').checked}).then(function(r){
+      $('m1').textContent='';if(r.already){showConnected('',r.gozy_id||'');return;}
+      document.querySelectorAll('.cust').forEach(function(e){e.textContent=$('fn').value.trim()});
+      afterPrepare(r.text,r.link,($('ttl').value?$('ttl').value+' ':'')+$('fn').value.trim()+' · '+phoneShown());
+      if(!window.__sdPicked){$('c-sd').scrollIntoView({behavior:'smooth',block:'start'});var fb=$('cal-g').querySelector('button:not([disabled])');if(fb)fb.focus({preventScroll:true});}else{$('c-pl').querySelector('input').focus();}
+    }).catch(function(e){$('m1').textContent=e.message;$('m1').className='msg bad';}).then(function(){$('send').disabled=false;});
+  }
+  function sendOtp(){
+    if(!$('fn').value.trim()){$('m1').textContent='Please tell us your name.';$('m1').className='msg bad';$('fn').focus();return}
+    if(!phoneOk()){$('m1').textContent=cc.value==='other'?'Enter your full WhatsApp number with the country code, e.g. +44 7700 900123.':'Enter your WhatsApp number.';$('m1').className='msg bad';$('ph').focus();return}
+    if(!paid){$('m1').textContent='One moment — we are still confirming your payment.';$('m1').className='msg';return}
+    if(mode==='whatsapp'){prepare();return;}
+    $('m1').textContent='Sending…';$('m1').className='msg';$('send').disabled=true;
+    post('/api/web/otp/send',{session:session,phone:phoneDigits()}).then(function(){
+      $('m1').textContent='';$('num').textContent=phoneShown();$('num2').textContent=($('ttl').value?$('ttl').value+' ':'')+$('fn').value.trim()+' · '+phoneShown();
+      document.querySelectorAll('.cust').forEach(function(e){e.textContent=$('fn').value.trim()});$('wa1').hidden=true;$('wa2').hidden=false;startTimer();$('otp').querySelector('input').focus();
+    }).catch(function(e){$('m1').textContent=e.message;$('m1').className='msg bad';}).then(function(){$('send').disabled=false;});
+  }
+  $('send').addEventListener('click',sendOtp);
+  $('edit').addEventListener('click',function(){$('wa2').hidden=true;$('wa1').hidden=false;});
+  $('edit5').addEventListener('click',function(){$('wa5').hidden=true;$('wa1').hidden=false;});
+  $('pl-edit').addEventListener('click',function(){$('pl-done').hidden=true;$('places').hidden=false;document.querySelector('#c-pl .tags').hidden=false;document.querySelector('#c-pl .acts').hidden=false;});
+  $('edit2').addEventListener('click',function(){if(verified){return;} $('wa3').hidden=true;$('wa1').hidden=false;});
+  $('resend').addEventListener('click',function(){$('m2').textContent='';post('/api/web/otp/send',{session:session,phone:phoneDigits()}).then(function(){$('m2').textContent='New OTP sent.';$('m2').className='msg good';startTimer();}).catch(function(e){$('m2').textContent=e.message;$('m2').className='msg bad';});});
+  var ins=[].slice.call($('otp').querySelectorAll('input'));function val(){return ins.map(function(i){return i.value}).join('')}
+  var verified=false;
+  function saveConsent(){if(mode==='whatsapp'&&prepared&&!verified){post('/api/web/activate/prepare',{session:session,phone:phoneDigits(),name:$('fn').value.trim(),title:$('ttl').value,marketing_email:$('mkt').checked}).catch(function(){});}
+    if(!verified&&!prepared)return;var el=$('mk-saved');el.hidden=false;setTimeout(function(){el.hidden=true},1800);}
+  $('mkt').addEventListener('change',saveConsent);
+  function showConnected(masked,gid){verified=true;clearInterval(actTimer);if(gid)setGid(gid);$('wa1').hidden=true;$('wa2').hidden=true;$('wa5').hidden=true;$('wa3').hidden=false;if(masked&&!$('num2').textContent)$('num2').textContent=masked;$('n1').textContent='✓';$('n1').className='n done';$('req1').textContent='Done';$('req1').className='req done';$('c-pl').classList.remove('dim');$('c-pl').removeAttribute('inert');$('edit2').hidden=true;}
+  $('verify').addEventListener('click',function(){if(val().length===6)check();});
+  ins.forEach(function(i){i.addEventListener('keydown',function(e){if(e.key==='Enter'&&val().length===6)check();});});
+  function check(){var v=val();$('m2').textContent='Checking…';$('m2').className='msg';$('verify').disabled=true;
+    post('/api/web/otp/check',{session:session,phone:phoneDigits(),code:v,name:$('fn').value.trim(),title:$('ttl').value,marketing_email:$('mkt').checked}).then(function(r){
+      ins.forEach(function(x){x.className='good'});$('m2').textContent='';showConnected('',r&&r.gozy_id||'');if($('mkt').checked)saveConsent();$('c-pl').querySelector('input').focus();
+    }).catch(function(e){ins.forEach(function(x){x.className='bad'});$('m2').textContent=e.message;$('m2').className='msg bad';$('verify').disabled=false;});}
+  ins.forEach(function(i,k){i.addEventListener('input',function(){var digits=i.value.replace(/\D/g,'');if(digits.length===6){ins.forEach(function(x,j){x.value=digits[j];x.className=''});ins[5].focus();}else{i.value=digits.slice(-1);i.className='';if(i.value&&k<5)ins[k+1].focus();}$('verify').disabled=val().length<6;});
+    i.addEventListener('keydown',function(e){if(e.key==='Backspace'&&!i.value&&k>0)ins[k-1].focus();});
+    i.addEventListener('paste',function(e){var t=(e.clipboardData||window.clipboardData).getData('text').replace(/\D/g,'').slice(0,6);if(t.length===6){e.preventDefault();ins.forEach(function(x,j){x.value=t[j];x.className=''});ins[5].focus();$('verify').disabled=false;}});});
+
+  // ── places: Google Places when a key is configured, plain text otherwise ──
+  var gm=null, svc=null, det=null;
+  window.gozyMapsReady=function(){try{gm=window.google.maps;svc=new gm.places.AutocompleteService();det=new gm.places.PlacesService(document.createElement('div'));}catch(e){gm=null;svc=null;}};
+  if(MAPS_KEY){var sc=document.createElement('script');sc.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(MAPS_KEY)+'&libraries=places&loading=async&region=AE&callback=gozyMapsReady';sc.async=true;document.head.appendChild(sc);}
+  // Dubai emirate bounding box (Jebel Ali → Hatta). Predictions stay inside it; picks are checked by emirate.
+  var DUBAI={south:24.70,west:54.85,north:25.42,east:56.20};
+  function inDubai(pl){var comps=pl.address_components||[];if(!comps.length)return true;
+    var em=comps.filter(function(c){return c.types.indexOf('administrative_area_level_1')>=0}).map(function(c){return (c.long_name||'')+' '+(c.short_name||'')}).join(' ').toLowerCase();
+    if(em)return em.indexOf('dubai')>=0||em.indexOf('دبي')>=0;
+    var g=pl.geometry&&pl.geometry.location;if(!g)return true;var la=g.lat(),ln=g.lng();return la>=DUBAI.south&&la<=DUBAI.north&&ln>=DUBAI.west&&ln<=DUBAI.east;}
+  // an area (Business Bay, Marina, JVC…) is not a destination a driver can reach; buildings, venues and street addresses are
+  var AREA_TYPES=['locality','sublocality','sublocality_level_1','neighborhood','administrative_area_level_1','administrative_area_level_2','political','country','postal_code'];
+  var PLACE_TYPES=['establishment','point_of_interest','premise','subpremise','street_address','store','lodging','school','restaurant','airport','shopping_mall','hospital','university','gym','park','transit_station'];
+  function isDrivable(pl){var t=pl.types||[];if(t.some(function(x){return PLACE_TYPES.indexOf(x)>=0}))return true;if(t.some(function(x){return AREA_TYPES.indexOf(x)>=0}))return false;
+    var c=pl.address_components||[];return c.some(function(x){return x.types.indexOf('route')>=0||x.types.indexOf('street_number')>=0||x.types.indexOf('premise')>=0});}
+  // "Marina Gate, Marina Gate - Dubai" → "Marina Gate - Dubai": drop the name when the address already starts with it
+  function tidyAddress(name,addr){if(!addr)return '';var a=addr.trim().replace(/^[A-Z0-9]{4,8}\+[A-Z0-9]{2,3}\s*-\s*/,'');var n=(name||'').trim();if(n&&a.toLowerCase().indexOf(n.toLowerCase()+', ')===0)a=a.slice(n.length+2);return a;}
+  function markSaved(inp,text,lat,lng,addr){var row=inp.parentNode.parentNode;row.classList.add('saved');row.dataset.lat=lat||'';row.dataset.lng=lng||'';row.dataset.addr=addr||'';var map=row.querySelector('.map');
+    if(!map){map=document.createElement('div');map.className='map';map.innerHTML='<span class="pin">📍</span><span class="mt"><b></b><small></small></span><span class="adj"></span>';row.appendChild(map);}
+    map.querySelector('.mt b').textContent=text;map.querySelector('.mt small').textContent=addr||'';map.querySelector('.adj').textContent=lat?'Pinned':'Saved';}
+  function wire(inp){
+    var box=inp.parentNode;inp.setAttribute('aria-label','Search for a place');inp.setAttribute('autocomplete','off');
+    function dismiss(){var list=box.querySelector('.sug');if(list)list.remove();}
+    var seq=0;
+    inp.addEventListener('input',function(){dismiss();var row=box.parentNode;row.classList.remove('saved');var q=inp.value.trim();if(q.length<3)return;
+      if(!svc)return;var my=++seq;
+      svc.getPlacePredictions({input:q,componentRestrictions:{country:'ae'},locationRestriction:DUBAI,strictBounds:true},function(preds,status){if(my!==seq||!preds||!preds.length)return;dismiss();
+        var list=document.createElement('div');list.className='sug';
+        preds.slice(0,5).forEach(function(pr){var option=document.createElement('button');option.type='button';
+          var sf=pr.structured_formatting||{};var main=sf.main_text||pr.description;var sec=sf.secondary_text||'';
+          option.innerHTML='<b></b><small></small>';option.querySelector('b').textContent=main;option.querySelector('small').textContent=sec;
+          option.addEventListener('pointerdown',function(e){e.preventDefault();});
+          option.addEventListener('click',function(){inp.value=main;dismiss();inp.focus();markSaved(inp,main,'','',sec);
+            if(det)det.getDetails({placeId:pr.place_id,fields:['geometry','formatted_address','address_components','types']},function(pl,st){
+              if(!pl){return;}
+              function reject(msg){var row=inp.parentNode.parentNode;row.classList.remove('saved');var mp=row.querySelector('.map');if(mp)mp.remove();inp.value='';inp.placeholder=msg;inp.focus();}
+              if(!inDubai(pl)){reject('gozy runs in Dubai only for now — please choose a place in Dubai');return;}
+              if(!isDrivable(pl)){reject('Please choose a building or exact address, not an area');return;}
+              if(pl.geometry&&pl.geometry.location)markSaved(inp,main,pl.geometry.location.lat(),pl.geometry.location.lng(),tidyAddress(main,pl.formatted_address||sec));});});
+          list.appendChild(option);});
+        box.appendChild(list);});
+    });
+    inp.addEventListener('blur',function(){setTimeout(function(){var v=inp.value.trim();if(v.length>=3&&!box.parentNode.classList.contains('saved'))markSaved(inp,v,'','');},200);});
+    inp.addEventListener('keydown',function(e){var first=box.querySelector('.sug button');if(e.key==='ArrowDown'&&first){e.preventDefault();first.focus();}if(e.key==='Escape')dismiss();if(e.key==='Enter'){e.preventDefault();inp.blur();}});
+    box.addEventListener('focusout',function(e){if(!box.contains(e.relatedTarget))dismiss();});
+  }
+  document.querySelectorAll('#places input').forEach(wire);
+  document.querySelectorAll('.tags button').forEach(function(b){b.addEventListener('click',function(){var t=b.dataset.t;var own=(t==='📍 Other');if(own)t='📍 ';
+    var row=document.createElement('div');row.className='place';row.innerHTML=(own?'<span class="tag on edit">📍 <input class="tagin" placeholder="Tag name" maxlength="16"></span>':'<span class="tag on">'+t+'</span>')+'<div class="addr"><input placeholder="Search on Google Maps — address, building, area…"><span class="pin">📍</span></div><button class="x" type="button" aria-label="Remove">×</button>';$('places').appendChild(row);wire(row.querySelector('.addr input'));row.querySelector('.x').addEventListener('click',function(){row.remove()});(own?row.querySelector('.tagin'):row.querySelector('.addr input')).focus();});});
+  document.querySelectorAll('.place .x').forEach(function(x){x.addEventListener('click',function(){x.parentNode.remove()})});
+  function collect(){return [].slice.call(document.querySelectorAll('#places .place.saved')).map(function(row){var t=row.querySelector('.tag');var i=t.querySelector('input');var label=i?i.value.trim():t.textContent.replace(/^\S+\s/,'').trim();var nm=row.querySelector('.addr input').value.trim();var full=row.dataset.addr||'';var addr=full&&full.indexOf(nm)!==0?nm+', '+full:(full||nm);return {label:label,address_text:addr,lat:row.dataset.lat||null,lng:row.dataset.lng||null};}).filter(function(p){return p.label&&p.address_text});}
+  function showDone(names){var extra=names.filter(function(n){return n.toLowerCase()!=='home'&&n.toLowerCase()!=='office'});var mp=$('more-pl');if(mp)mp.textContent=extra.length?', '+extra.join(', '):'';$('c-pl').hidden=true;$('c-wa').hidden=true;$('c-act').hidden=true;$('c-sd').hidden=true;$('c-done').hidden=false;var pb=$('pay-banner');if(pb)pb.hidden=true;var d=$('c-done');var y=d.getBoundingClientRect().top+window.pageYOffset-12;window.scrollTo({top:Math.max(0,y),behavior:'smooth'});}
+  var savedNames=[];
+  function placesDone(names){savedNames=names;if(mode==='whatsapp'&&!verified){
+      $('places').hidden=true;document.querySelector('#c-pl .tags').hidden=true;document.querySelector('#c-pl .acts').hidden=true;
+      $('pl-sum').textContent=names.length?'Places saved: '+names.join(', '):'No places yet — you can add them in the chat';$('pl-done').hidden=false;showSayHi();return;}
+    showDone(names);}
+  $('save').addEventListener('click',function(){var places=collect();if(!places.length){placesDone([]);return;}$('save').disabled=true;
+    post('/api/web/places',{session:session,places:places}).then(function(){placesDone(places.map(function(p){return p.label}));}).catch(function(){placesDone(places.map(function(p){return p.label}));}).then(function(){$('save').disabled=false;});});
+  $('skip').addEventListener('click',function(){placesDone([]);});
+})();
+</script>
+<script>
+/* B4 start date: from the day after tomorrow (Dubai) to 30 days from today; 30 days incl. the first day */
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var MS=86400000; function dubaiToday(){var d=new Date(Date.now()+4*3600000);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());}
+  var today=dubaiToday(), min=today+2*MS, max=today+30*MS, sel=null;   // earliest = day after tomorrow (AK)
+  var view=new Date(min); view=Date.UTC(view.getUTCFullYear(),view.getUTCMonth(),1);
+  var M=['January','February','March','April','May','June','July','August','September','October','November','December'],D=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  function lab(t){var d=new Date(t);return D[d.getUTCDay()]+' '+d.getUTCDate()+' '+M[d.getUTCMonth()].slice(0,3);}
+  function draw(){var v=new Date(view);$('cal-m').textContent=M[v.getUTCMonth()]+' '+v.getUTCFullYear();
+    var g='';['MO','TU','WE','TH','FR','SA','SU'].forEach(function(x){g+='<span class="dn">'+x+'</span>'});
+    var first=(v.getUTCDay()+6)%7;for(var i=0;i<first;i++)g+='<span></span>';
+    var y=v.getUTCFullYear(),m=v.getUTCMonth(),n=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+    for(var dd=1;dd<=n;dd++){var t=Date.UTC(y,m,dd),c='';if(sel!==null){if(t===sel)c='sel';else if(t===sel+29*MS)c='end';else if(t>sel&&t<sel+29*MS)c='in';}
+      g+='<button type="button" data-t="'+t+'" class="'+c+'"'+((t<min||t>max)?' disabled':'')+'>'+dd+'</button>';}
+    $('cal-g').innerHTML=g;
+    $('cal-prev').disabled=view<=Date.UTC(new Date(min).getUTCFullYear(),new Date(min).getUTCMonth(),1);
+    $('cal-next').disabled=view>=Date.UTC(new Date(max).getUTCFullYear(),new Date(max).getUTCMonth(),1);}
+  function ymd(t){return new Date(t).toISOString().slice(0,10);}
+  function showSum(t){var last=t+29*MS,wd=new Date(t).getUTCDay(),we=(wd===6||wd===0),mon=t+((8-wd)%7||7)*MS;$('cal-sum').hidden=false;$('cal-sum').className='cal-sum';$('cal-sum').innerHTML='Starts <b>'+lab(t)+'</b> · last day <b>'+lab(last)+'</b> (30 days)'+(we?'<br><span class="cal-we">Weekend start: on-demand rides only this weekend · your Monday–Friday commute starts <b>'+lab(mon)+'</b></span>':'');
+    window.__sdPicked=true;$('pd-valid').textContent=lab(t)+' – '+lab(last);
+    var pl=$('c-pl');if(pl){pl.classList.remove('dim');pl.removeAttribute('inert');}}
+  // B4: the day is saved on the server (the package starts on it); a refusal puts the calendar back
+  var API=window.GOZY.API_BASE, session=new URLSearchParams(location.search).get('session')||'', busy=false, saved=null;
+  $('cal-g').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||b.disabled||busy)return;sel=+b.dataset.t;draw();busy=true;
+    $('cal-sum').hidden=false;$('cal-sum').className='cal-sum';$('cal-sum').textContent='Saving your start date…';
+    fetch(API+'/api/web/start-date',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session:session,date:ymd(sel)})})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Please try again.');return j;})})
+    .then(function(j){saved=sel;showSum(sel);if(window.gozyAfterStart)window.gozyAfterStart(j);else if(window.gozyDateSaved)window.gozyDateSaved();})
+    .catch(function(err){sel=saved;draw();if(saved!==null)showSum(saved);else{$('cal-sum').hidden=false;}$('cal-sum').className='cal-sum bad';$('cal-sum').textContent=err.message||'We could not save the date. Please try again.';})
+    .then(function(){busy=false;});});
+  // page reloaded after a date was saved
+  window.gozyStartRestore=function(d){var t=Date.parse(d+'T00:00:00Z');if(isNaN(t))return;sel=saved=t;var v=new Date(t);view=Date.UTC(v.getUTCFullYear(),v.getUTCMonth(),1);draw();showSum(t);};
+  // the server's window (Dubai) wins over this device's clock
+  window.gozyStartBounds=function(lo,hi){var a=Date.parse(lo+'T00:00:00Z'),b=Date.parse(hi+'T00:00:00Z');if(isNaN(a)||isNaN(b)||(a===min&&b===max))return;min=a;max=b;if(sel===null){var v=new Date(min);view=Date.UTC(v.getUTCFullYear(),v.getUTCMonth(),1);}draw();};
+  $('cal-prev').addEventListener('click',function(){var v=new Date(view);view=Date.UTC(v.getUTCFullYear(),v.getUTCMonth()-1,1);draw();});
+  $('cal-next').addEventListener('click',function(){var v=new Date(view);view=Date.UTC(v.getUTCFullYear(),v.getUTCMonth()+1,1);draw();});
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+# GOZY BUSINESS — branch test → Business TEST server · branch main → Business LIVE server. Never touches Gozy.
+name: Deploy Gozy Business
+on:
+  push:
+    branches: [main, test]
+    paths-ignore: ['command-center/**', 'driver-app/**', 'README.md']   # these do not change the server
+  workflow_dispatch:
+concurrency:
+  group: deploy-${{ github.ref_name }}
+env:
+  AWS_REGION: eu-central-1
+  ECS_CLUSTER: gozy-prod
+  ECR_REPO: gozy-business-api
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pick environment
+        id: pick
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            main) echo "svc=gozy-business-api"      >> $GITHUB_OUTPUT; echo "tag=live" >> $GITHUB_OUTPUT ;;
+            test) echo "svc=gozy-business-api-test" >> $GITHUB_OUTPUT; echo "tag=test" >> $GITHUB_OUTPUT ;;
+            *) echo "Only main (live) and test deploy."; exit 1 ;;
+          esac
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4.0.2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-central-1
+      - id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push image
+        id: build
+        run: |
+          IMAGE=${{ steps.login-ecr.outputs.registry }}/$ECR_REPO:${{ steps.pick.outputs.tag }}-${{ github.sha }}
+          docker build -t $IMAGE -f apps/api/Dockerfile .
+          docker push $IMAGE
+          echo "image=$IMAGE" >> $GITHUB_OUTPUT
+      - name: Current task
+        run: aws ecs describe-task-definition --task-definition ${{ steps.pick.outputs.svc }} --region $AWS_REGION --query taskDefinition > /tmp/td.json
+      - id: td
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: /tmp/td.json
+          container-name: GozyApi
+          image: ${{ steps.build.outputs.image }}
+      - uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.td.outputs.task-definition }}
+          service: ${{ steps.pick.outputs.svc }}
+          cluster: gozy-prod
+          wait-for-service-stability: false
