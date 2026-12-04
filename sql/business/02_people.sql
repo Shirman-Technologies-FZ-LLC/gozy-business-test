@@ -57,7 +57,10 @@ create table if not exists public.people (
   company_id      uuid not null references public.companies(id),
   role            text not null default 'user'
                   check (role in ('admin','executive','user','guest')),
-  full_name       text not null,
+  given_name      text not null,                         -- Nadia
+  family_name     text,                                  -- Khan
+  full_name       text generated always as (trim(given_name || ' ' || coalesce(family_name, ''))) stored,
+  gender          text check (gender in ('male','female')),
   whatsapp        text,                                  -- +9715xxxxxxxx
   work_email      text,
   job_title       text,
@@ -71,6 +74,23 @@ create table if not exists public.people (
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
+
+-- if an earlier 02 version already made people with one full_name: split it
+do $$ begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'people'
+               and column_name = 'full_name' and is_generated = 'NEVER') then
+    alter table public.people add column if not exists given_name text;
+    alter table public.people add column if not exists family_name text;
+    alter table public.people add column if not exists gender text check (gender in ('male','female'));
+    update public.people set given_name  = split_part(full_name, ' ', 1),
+                             family_name = nullif(trim(substr(full_name, length(split_part(full_name, ' ', 1)) + 1)), '');
+    alter table public.people alter column given_name set not null;
+    alter table public.people drop column full_name;
+    alter table public.people add column full_name text
+      generated always as (trim(given_name || ' ' || coalesce(family_name, ''))) stored;
+  end if;
+end $$;
 
 -- 1 WhatsApp number = 1 person (archived people don't count)
 create unique index if not exists people_whatsapp_one
@@ -193,19 +213,23 @@ do $$ declare c uuid; sara uuid; nadia uuid; john uuid; hq uuid; begin
   select id into c from public.companies where join_code = 'TEST-TELCO';
   if exists (select 1 from public.people where company_id = c) then return; end if;
   select id into hq from public.company_places where company_id = c and label = 'HQ Business Bay';
-  insert into public.people (company_id, role, full_name, whatsapp, work_email, base_office_id, status, invited_via)
-    values (c, 'admin', 'Sara Ahmed (TEST)', '+971500000001', 'sara@telecom.test', hq, 'active', 'list') returning id into sara;
-  insert into public.people (company_id, role, full_name, whatsapp, work_email, base_office_id, status, invited_via, invited_by)
-    values (c, 'executive', 'Nadia Khan (TEST)', '+971500000002', 'nadia@telecom.test', hq, 'active', 'list', sara) returning id into nadia;
-  insert into public.people (company_id, role, full_name, whatsapp, status, invited_via, invited_by)
-    values (c, 'guest', 'John Visitor (TEST)', '+971500000003', 'active', 'trip', sara) returning id into john;
+  insert into public.people (company_id, role, given_name, family_name, gender, whatsapp, work_email, base_office_id, status, invited_via)
+    values (c, 'admin', 'Sara', 'Ahmed (TEST)', 'female', '+971500000001', 'sara@telecom.test', hq, 'active', 'list') returning id into sara;
+  insert into public.people (company_id, role, given_name, family_name, gender, whatsapp, work_email, base_office_id, status, invited_via, invited_by)
+    values (c, 'executive', 'Nadia', 'Khan (TEST)', 'female', '+971500000002', 'nadia@telecom.test', hq, 'active', 'list', sara) returning id into nadia;
+  insert into public.people (company_id, role, given_name, family_name, gender, whatsapp, status, invited_via, invited_by)
+    values (c, 'guest', 'John', 'Visitor (TEST)', 'male', '+971500000003', 'active', 'trip', sara) returning id into john;
   update public.access_profiles set vehicle_type = 'executive_only', dedicated_car = true where person_id = nadia;
   insert into public.guest_grants (person_id, company_id, token_limit, valid_to, granted_by)
     values (john, c, 10, current_date + 3, sara);
   insert into public.person_places (person_id, label, address_text) values (nadia, 'Home', 'Dubai Marina, Dubai');
 end $$;
 
-select co.account_id, p.gozy_id, p.full_name, p.role, a.vehicle_type, a.dedicated_car,
+-- test people made by an earlier 02 version: fill gender
+update public.people set gender = case whatsapp when '+971500000003' then 'male' else 'female' end
+ where gender is null and whatsapp in ('+971500000001','+971500000002','+971500000003');
+
+select co.account_id, p.gozy_id, p.given_name, p.family_name, p.gender, p.role, a.vehicle_type, a.dedicated_car,
        g.token_limit as guest_tokens,
        (select count(*) from public.person_places pp where pp.person_id = p.id) as own_places
 from public.people p

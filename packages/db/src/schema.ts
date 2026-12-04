@@ -693,7 +693,10 @@ export const people = pgTable('people', {
   gozy_id:        text('gozy_id').unique(),                    // DC482-3170
   company_id:     uuid('company_id').notNull().references(() => companies.id),
   role:           text('role').notNull().default('user'),      // admin / executive / user / guest
-  full_name:      text('full_name').notNull(),
+  given_name:     text('given_name').notNull(),
+  family_name:    text('family_name'),
+  full_name:      text('full_name').generatedAlwaysAs(sql`trim(given_name || ' ' || coalesce(family_name, ''))`),
+  gender:         text('gender'),                              // male / female
   whatsapp:       text('whatsapp'),                            // 1 number = 1 person (not archived)
   work_email:     text('work_email'),
   job_title:      text('job_title'),
