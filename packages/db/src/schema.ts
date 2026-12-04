@@ -2,6 +2,7 @@ import {
   pgTable, uuid, text, timestamp, date, time,
   decimal, integer, boolean, jsonb, bigserial,
 } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 
 // ── 1. PACKAGES ──────────────────────────────────────────────
 export const packages = pgTable('packages', {
@@ -617,3 +618,67 @@ export const gozy_accounts = pgTable('gozy_accounts', {
   source:      text('source').notNull(),        // waitlist | checkout | backfill | ops
   created_at:  timestamp('created_at', { withTimezone: true }).defaultNow(),
 })
+
+// ══ GOZY BUSINESS ═══════════════════════════════════════════
+// Task 1.1 (4 Dec 2026) — SQL: sql/business/01_companies.sql
+
+// ── B1. companies ── one row per customer company
+export const companies = pgTable('companies', {
+  id:            uuid('id').primaryKey().defaultRandom(),
+  name:          text('name').notNull(),
+  legal_name:    text('legal_name'),
+  trn:           text('trn'),
+  address:       text('address'),
+  emirate:       text('emirate'),
+  phone:         text('phone'),
+  billing_email: text('billing_email'),
+  contact_name:  text('contact_name'),
+  contact_role:  text('contact_role'),
+  contact_email: text('contact_email'),
+  contact_phone: text('contact_phone'),
+  email_domains: text('email_domains').array().notNull().default(sql`'{}'`),
+  join_code:     text('join_code').unique(),
+  status:        text('status').notNull().default('active'),   // active / paused / closed
+  created_at:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at:    timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// ── B2. company_packages ── the monthly token contract (max 1 active per company)
+// team vehicle = 200 tokens, executive = 400; km_pool = base_tokens × 20 (DB computes)
+export const company_packages = pgTable('company_packages', {
+  id:                 uuid('id').primaryKey().defaultRandom(),
+  company_id:         uuid('company_id').notNull().references(() => companies.id),
+  base_tokens:        integer('base_tokens').notNull(),
+  token_price_aed:    decimal('token_price_aed', { precision: 10, scale: 2 }).notNull().default('60'),
+  team_vehicles:      integer('team_vehicles').notNull().default(0),
+  executive_vehicles: integer('executive_vehicles').notNull().default(0),
+  km_pool:            integer('km_pool').generatedAlwaysAs(sql`base_tokens * 20`),
+  starts_on:          date('starts_on').notNull().defaultNow(),
+  ends_on:            date('ends_on'),                          // empty = running
+  status:             text('status').notNull().default('active'), // active / ended
+  created_at:         timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// ── B3. company_places ── offices + shared places (users' private places live elsewhere)
+// office → cancellation always free (B4). Never delete: status = archived.
+export const company_places = pgTable('company_places', {
+  id:            uuid('id').primaryKey().defaultRandom(),
+  company_id:    uuid('company_id').notNull().references(() => companies.id),
+  kind:          text('kind').notNull(),                 // office / shared
+  label:         text('label').notNull(),
+  address_text:  text('address_text').notNull(),
+  lat:           decimal('lat', { precision: 10, scale: 7 }),
+  lng:           decimal('lng', { precision: 10, scale: 7 }),
+  place_id:      uuid('place_id'),                       // places (Google place)
+  pickup_ap_id:  uuid('pickup_ap_id'),                   // access_points
+  dropoff_ap_id: uuid('dropoff_ap_id'),                  // access_points
+  status:        text('status').notNull().default('active'), // active / archived
+  created_at:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export type Company           = typeof companies.$inferSelect
+export type NewCompany        = typeof companies.$inferInsert
+export type CompanyPackage    = typeof company_packages.$inferSelect
+export type NewCompanyPackage = typeof company_packages.$inferInsert
+export type CompanyPlace      = typeof company_places.$inferSelect
+export type NewCompanyPlace   = typeof company_places.$inferInsert
