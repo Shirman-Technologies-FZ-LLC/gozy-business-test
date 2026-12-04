@@ -1,6 +1,7 @@
 import {
   pgTable, uuid, text, timestamp, date, time,
   decimal, integer, boolean, jsonb, bigserial,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 
@@ -638,6 +639,7 @@ export const companies = pgTable('companies', {
   contact_phone: text('contact_phone'),
   email_domains: text('email_domains').array().notNull().default(sql`'{}'`),
   join_code:     text('join_code').unique(),
+  account_id:    text('account_id').unique(),   // DC482 — emirate letter + C + 3 random digits (DB sets)
   status:        text('status').notNull().default('active'),   // active / paused / closed
   created_at:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updated_at:    timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -682,3 +684,81 @@ export type CompanyPackage    = typeof company_packages.$inferSelect
 export type NewCompanyPackage = typeof company_packages.$inferInsert
 export type CompanyPlace      = typeof company_places.$inferSelect
 export type NewCompanyPlace   = typeof company_places.$inferInsert
+
+// Task 1.2 (4 Dec 2026) — SQL: sql/business/02_people.sql
+
+// ── B4. people ── everyone in a company. gozy_id = company account_id + 4 random digits (DB sets)
+export const people = pgTable('people', {
+  id:             uuid('id').primaryKey().defaultRandom(),
+  gozy_id:        text('gozy_id').unique(),                    // DC482-3170
+  company_id:     uuid('company_id').notNull().references(() => companies.id),
+  role:           text('role').notNull().default('user'),      // admin / executive / user / guest
+  full_name:      text('full_name').notNull(),
+  whatsapp:       text('whatsapp'),                            // 1 number = 1 person (not archived)
+  work_email:     text('work_email'),
+  job_title:      text('job_title'),
+  employee_no:    text('employee_no'),
+  base_office_id: uuid('base_office_id').references(() => company_places.id),
+  status:         text('status').notNull().default('invited'), // invited / active / blocked / archived
+  invited_via:    text('invited_via'),                         // list / qr / trip
+  invited_by:     uuid('invited_by').references((): AnyPgColumn => people.id),
+  activated_at:   timestamp('activated_at', { withTimezone: true }),
+  created_at:     timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at:     timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// ── B5. access_profiles ── what the Admin allows, 1 per person (DB creates default on new person)
+export const access_profiles = pgTable('access_profiles', {
+  person_id:       uuid('person_id').primaryKey().references(() => people.id),
+  work_trips:      boolean('work_trips').notNull().default(true),
+  personal_trips:  boolean('personal_trips').notNull().default(false),
+  days:            integer('days').array().notNull().default(sql`'{1,2,3,4,5,6,7}'`),        // 1 = Mon … 7 = Sun
+  hours_from:      time('hours_from'),                         // empty = 24/7
+  hours_to:        time('hours_to'),
+  places_scope:    text('places_scope').notNull().default('any'),   // any / company_places
+  vehicle_type:    text('vehicle_type').notNull().default('any'),   // executive_only / executive_first / team_only / any
+  dedicated_car:   boolean('dedicated_car').notNull().default(false),
+  book_for_others: boolean('book_for_others').notNull().default(false),
+  many_cars:       boolean('many_cars').notNull().default(false),
+  routines:        boolean('routines').notNull().default(true),
+  can_approve:     boolean('can_approve').notNull().default(false),   // approval on hold
+  updated_at:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_by:      uuid('updated_by').references(() => people.id),
+})
+
+// ── B6. guest_grants ── tokens given to a guest (empty token_limit = unlimited)
+export const guest_grants = pgTable('guest_grants', {
+  id:          uuid('id').primaryKey().defaultRandom(),
+  person_id:   uuid('person_id').notNull().references(() => people.id),
+  company_id:  uuid('company_id').notNull().references(() => companies.id),
+  token_limit: decimal('token_limit', { precision: 10, scale: 1 }),
+  valid_from:  date('valid_from').notNull().defaultNow(),
+  valid_to:    date('valid_to'),
+  granted_by:  uuid('granted_by').references(() => people.id),
+  status:      text('status').notNull().default('active'),     // active / ended
+  created_at:  timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// ── B7. person_places ── private places, only that person sees them
+export const person_places = pgTable('person_places', {
+  id:            uuid('id').primaryKey().defaultRandom(),
+  person_id:     uuid('person_id').notNull().references(() => people.id),
+  label:         text('label').notNull(),
+  address_text:  text('address_text').notNull(),
+  lat:           decimal('lat', { precision: 10, scale: 7 }),
+  lng:           decimal('lng', { precision: 10, scale: 7 }),
+  place_id:      uuid('place_id'),
+  pickup_ap_id:  uuid('pickup_ap_id'),
+  dropoff_ap_id: uuid('dropoff_ap_id'),
+  last_used_at:  timestamp('last_used_at', { withTimezone: true }),
+  status:        text('status').notNull().default('active'),   // active / archived
+  created_at:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export type Person          = typeof people.$inferSelect
+export type NewPerson       = typeof people.$inferInsert
+export type AccessProfile   = typeof access_profiles.$inferSelect
+export type GuestGrant      = typeof guest_grants.$inferSelect
+export type NewGuestGrant   = typeof guest_grants.$inferInsert
+export type PersonPlace     = typeof person_places.$inferSelect
+export type NewPersonPlace  = typeof person_places.$inferInsert
