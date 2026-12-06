@@ -87,3 +87,9 @@ jobs:
           for t in $(aws ecs list-tasks --cluster gozy-prod --service-name ${{ steps.pick.outputs.svc }} --desired-status STOPPED --region $AWS_REGION --query 'taskArns[:3]' --output text); do
             aws ecs describe-tasks --cluster gozy-prod --tasks $t --region $AWS_REGION --query 'tasks[0].{stopped:stoppedAt,reason:stoppedReason,exit:containers[0].exitCode,why:containers[0].reason}' --output json || true
           done
+          # Gozy Business: database changes applied on start (lines "[migrate] …" from the server log), if logs can be read
+          LG=$(aws ecs describe-task-definition --task-definition ${{ steps.pick.outputs.svc }} --region $AWS_REGION --query 'taskDefinition.containerDefinitions[0].logConfiguration.options."awslogs-group"' --output text 2>/dev/null || true)
+          if [ -n "$LG" ] && [ "$LG" != "None" ]; then
+            aws logs filter-log-events --log-group-name "$LG" --region $AWS_REGION --start-time $(( ($(date +%s) - 1200) * 1000 )) \
+              --filter-pattern '?"[migrate]" ?"[business]" ?Error' --query 'events[-40:].message' --output text 2>&1 | tail -60 || true
+          fi
