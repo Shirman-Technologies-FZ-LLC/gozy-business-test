@@ -32,7 +32,9 @@ jobs:
         run: sh apps/api/scripts/gate-typecheck.sh
       - name: Gates 2-4 — rule tests, database test, journey tests
         working-directory: apps/api
-        env: { TEST_PG_ADMIN: 'postgres://postgres:pw@localhost:5432/postgres' }
+        env:
+          TEST_PG_ADMIN: 'postgres://postgres:pw@localhost:5432/postgres'
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}     # Gate 5 (AI test set) runs only when this secret exists
         run: npx vitest run
   deploy:
     needs: gates
