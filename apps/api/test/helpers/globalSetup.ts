@@ -12,5 +12,7 @@ export default async function setup() {
   process.env.DIALOG360_API_KEY = 'test'
   process.env.GOZY_ENV = 'test'
   process.env.TRACE_OFF = '1'
+  process.env.TZ = 'UTC'
+  process.env.BUSINESS_TICK = 'off'
   return async () => { srv.close() }
 }

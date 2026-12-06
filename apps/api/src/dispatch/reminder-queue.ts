@@ -369,6 +369,8 @@ export async function ensureRideCascade(bookingId: string) {
     .limit(1)
 
   if (!booking)               return { skipped: 'not_found' }
+  // Gozy Business: company trips have their own messages (business/tripMessages.ts).
+  if ((booking as any).company_id) return { skipped: 'business_trip' }
   if (!booking.scheduled_for) return { skipped: 'no_pickup_time' }
   if (!['scheduled', 'confirmed', 'assigned'].includes(booking.status ?? ''))
     return { skipped: `bad_status:${booking.status}` }
@@ -415,6 +417,12 @@ export async function ensureRideCascade(bookingId: string) {
 //     text), send the "driver on the way" card now — once (jobId dedupe).
 export async function handleDriverAssigned(bookingId: string) {
   const ensured = await ensureRideCascade(bookingId)
+  // Gozy Business: the driver card / tracking link for a company trip are sent by business/tripMessages.ts.
+  if ((ensured as any)?.skipped === 'business_trip') {
+    try { await (await import('../business/tripMessages')).ensureTripMessages(bookingId) }
+    catch (e: any) { console.warn('[business] trip messages failed (non-fatal):', e?.message) }
+    return ensured
+  }
 
   try {
     const [b] = await db

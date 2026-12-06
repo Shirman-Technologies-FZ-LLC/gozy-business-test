@@ -35,6 +35,8 @@ import { registerWebRoutes, isWebActivation, handleWebActivation, maskCode } fro
 import { isBusinessActivation, handleBusinessActivation } from './business/activation'   // Gozy Business 1.3
 import { registerPortalPeopleRoutes } from './business/portalPeople'                     // Gozy Business 1.5
 import { runBusinessMigrations, lastMigrationRun } from './business/migrate'                                // Gozy Business: DB changes applied on start
+import { routeBusinessMessage } from './business/inbound'                                    // Gozy Business 1.9: every company user → Business engine
+import { registerBusinessTick } from './business/tripMessages'                               // Gozy Business 1.16: assign · acknowledge · messages · waiting
 import { trace } from './trace'   // request-id tracing → system_events (Build 1b)
 import { recordInbound } from './window'   // WhatsApp 24-hour window clock
 import { deliverPendingFollowup } from './followup'   // Build 5 — full message after a template
@@ -255,6 +257,15 @@ app.post('/api/whatsapp/inbound', async (c) => {
       markProcessed(msgId)
       processInBackground(from, async () => { await handleBusinessActivation(from, message) })
       return c.json({ status: 'ok_business_activation', message_id: msgId }, 200)
+    }
+
+    // ── Gozy Business 1.9: every other message from a company user (or an unknown number) → Business engine ──
+    // Business-only server (BUSINESS_ONLY, default on): B2C flows below are never used here.
+    if ((process.env.BUSINESS_ONLY ?? 'on').toLowerCase() !== 'off') {
+      if (isDuplicate(msgId)) { trace.event({ stage: 'inbound', name: 'duplicate', ok: false }); return c.json({ status: 'duplicate' }, 200) }
+      markProcessed(msgId)
+      processInBackground(from, async () => { await routeBusinessMessage(from, message) })
+      return c.json({ status: 'ok_business', message_id: msgId }, 200)
     }
 
   // ── B2: commute setup taps (cm_…) ──
@@ -785,6 +796,7 @@ if (JOURNEY_CHANGES_ENABLED) setInterval(() => { void journeyTick() }, 10_000).u
 startSilenceWatch((p, r, d) => sendOpsAlert(p, r, d).then(() => {}))   // 15 Oct (tracking step 4): a ride whose phone is quiet 2 min → ops told
 // Gozy Business: apply pending database changes (sql/business) right after start. Never blocks or crashes start-up.
 void runBusinessMigrations().catch((e: any) => console.error('[migrate] crashed:', e?.message))
+registerBusinessTick()
 
 serve({ fetch: app.fetch, port: PORT }, () => {
   console.log(`🚗 Gozy API running on port ${PORT}`)

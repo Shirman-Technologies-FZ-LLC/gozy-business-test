@@ -25,13 +25,24 @@ Gates: 1 tsc (no new errors; 3 old B2C errors known) · 2 rule tests · 3 SQL ru
 - Activation code valid 10 min; 3 wrong → wait 10 min.
 - Usage >20% above base: charged at normal price until AK sets high_token_price_aed.
 - Business codes: see BUILD_RULES "Codes".
+- Business-only server (BUSINESS_ONLY=on): every non-activation message goes to the Business engine; unknown numbers get the fixed reply.
+- Short trip (0.5) only without stops; airport pickup = max(2, inter-emirate); other inter-emirate pairs by km bands (B4.1).
+- Waiting at a company-office pickup is free (like cancel / no-show there).
+- Engine assigns (no accept/pass); not acknowledged in 5 min → next driver; trips > 12 h ahead assigned by the 30-s tick.
+- "no" while a trip is being built drops it. A draft untouched for 6 h is forgotten.
+- Change of a booked trip = cancel + book again (free before Driver is on the way) — real "change" later.
 
 ## Done
 0.1–0.3, 0.5, 0.7–0.13 · 1.1 recognise person · 1.2 access check · 1.3 activation (company QR → email → code → missing
 questions → profile card + tips) · 1.4 not-served replies · 1.5 portal data: people (docs/Portal_API_People.md)
 
+0.14 B2C map · 0.15 CI gates + auto DB changes · 1.6–1.17 Business WhatsApp engine (one door for every message,
+brain = forced tool, places by name, confirm card, booking A####, dispatch by car type/site/hub with acknowledge timer,
+driver card / tracking / arrived messages once, B4 tokens to company ledger at completion, waiting, cancel, no-show).
+
 ## Next
-0.14 Study B2C → docs/B2C_System_Map.md · 0.15 gates in CI + auto DB changes · then 1.6 onward in plan order.
+1.18+ portal data · Command Center (is_ops policies + company trips) · driver app Business RPCs · customer portal app.
 
 ## Log
 - 6 Dec: plan restructured product by product; team model + 0.14/0.15 added; AK switched to autonomous build.
+- 6 Dec: 1.6–1.17 built; 101 tests (trip journey: book, confirm, assign, driver card, tracking, arrived, waiting, complete, cancel, access).

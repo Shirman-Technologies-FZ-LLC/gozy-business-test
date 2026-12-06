@@ -750,6 +750,13 @@ export async function completeRideBilling(bookingId: string): Promise<RideComple
     }
   }
 
+  // Gozy Business 1.15: a company trip is charged to the company ledger (B4), not to a subscriber.
+  if ((booking as any).company_id) {
+    const { completeBusinessTrip } = await import('./business/tripMessages')
+    const r = await completeBusinessTrip(bookingId, km)
+    return { ok: true, km, rides_deducted: r.tokens, message: 'business_completed' }
+  }
+
   // 9. Deduct tokens (ledger row written by debitTokens) and the ride's km
   //    from the km balance (B1, AK 28 Oct).
   let ridesRemaining: number | null = null
