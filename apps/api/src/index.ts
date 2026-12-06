@@ -31,8 +31,9 @@ import { extractOnboardingButton, handleOnboardingButton } from './onboarding'  
 import { extractCommuteTap, handleCommuteTap } from './commute/buttons'           // B2: commute setup taps (Set my commute / Later / Confirm / Edit / lists)
 import { registerCommuteJobs } from './commute/jobs'                              // B2: green card again for a new main driver + 6 PM start reminder (COMMUTE_JOBS=off disables) · B3: weekly cycle + check-in cards
 import { extractCheckinTap, handleCheckinTap } from './commute/checkin'          // B3: ✅ Check in / ❌ Cancel on the commute ride card
-import { registerWebRoutes, isWebActivation, handleWebActivation, maskCode } from './web'
-import { isBusinessActivation, handleBusinessActivation } from './business/activation'   // Gozy Business 1.3   // website checkout — inert unless WEB_CHECKOUT=on
+import { registerWebRoutes, isWebActivation, handleWebActivation, maskCode } from './web'   // website checkout — inert unless WEB_CHECKOUT=on
+import { isBusinessActivation, handleBusinessActivation } from './business/activation'   // Gozy Business 1.3
+import { registerPortalPeopleRoutes } from './business/portalPeople'                     // Gozy Business 1.5
 import { trace } from './trace'   // request-id tracing → system_events (Build 1b)
 import { recordInbound } from './window'   // WhatsApp 24-hour window clock
 import { deliverPendingFollowup } from './followup'   // Build 5 — full message after a template
@@ -771,6 +772,7 @@ registerAssignmentEngine() // Build 28: live offers + 17:00 gate — on by defau
 registerWaitCharges()      // Build 27: wait & no-show ride charges, every 30s (numbers only, no messages)
 registerWebRoutes(app)     // website checkout routes — inert unless WEB_CHECKOUT=on
 registerOpsRoutes(app)     // P1: /api/ops/* manage & cancel — 503 unless OPS_API_KEY is set
+registerPortalPeopleRoutes(app)   // Gozy Business 1.5: /api/portal/* — customer portal, Admin login only
 registerPlanActionsCheck() // P1: nightly check 02:xx Dubai (log vs rides) → ops alert
 registerCommutePlanner()   // P2.5: main → backups → nearest, 20-min rule, every 30 min for the next days
 registerCommuteJobs()      // B2: green card again when the main driver is set · 6 PM start reminder · B3: Saturday / Sunday cycle, check-in cards, reminders
