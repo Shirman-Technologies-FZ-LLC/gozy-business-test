@@ -94,35 +94,3 @@ create policy portal_edit on public.guest_grants for update to authenticated
   using (company_id = public.my_company_id()) with check (company_id = public.my_company_id());
 
 commit;
-
--- ── TEST ── Sara (Admin of the test company) gets a test login; a 2nd test company is added.
--- Then we act as Sara's login. Expect: companies 1 · users 3 · other company users 0 ·
--- private places 0 · hubs 0. Nothing is saved by the "act as" part (rolled back).
-begin;
-do $$ declare other uuid; begin
-  update public.users set login_id = '00000000-0000-0000-0000-00000000a001'
-   where whatsapp = '+971500000001' and login_id is null;
-  if not exists (select 1 from public.companies where join_code = 'TEST-OTHER') then
-    insert into public.companies (name, emirate, join_code) values ('Other Co (TEST)', 'Dubai', 'TEST-OTHER') returning id into other;
-    insert into public.users (company_id, role, given_name, family_name, gender, whatsapp, status)
-      values (other, 'admin', 'Omar', 'Other (TEST)', 'male', '+971500000009', 'active');
-  end if;
-end $$;
-commit;
-
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000a001', true);
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000a001","role":"authenticated"}', true);
-select
-  (select count(*) from public.companies)                                        as companies_seen,
-  (select count(*) from public.users)                                            as users_seen,
-  (select count(*) from public.users where whatsapp = '+971500000009')           as other_company_users_seen,
-  (select count(*) from public.user_places)                                      as private_places_seen,
-  (select count(*) from public.hubs)                                             as hubs_seen,
-  (select count(*) from public.access_profiles)                                  as access_profiles_seen;
-rollback;
-
--- Is row security on for the existing trips tables? (B2C setting, not changed here.)
-select relname as table_name, relrowsecurity as rls_on
-from pg_class where relname in ('bookings','recurring_bookings') and relnamespace = 'public'::regnamespace;

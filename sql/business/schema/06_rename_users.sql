@@ -98,15 +98,3 @@ begin
 end $$;
 
 commit;
-
--- ── TEST ── Expect: users table with Sara, Nadia, John (same Gozy IDs as before),
--- Nadia 1 own place, John 10 guest tokens, Nadia 3 tokens in the ledger, task requested by Nadia.
-select u.gozy_id, u.given_name, u.role,
-       (select count(*) from public.user_places p where p.user_id = u.id)            as own_places,
-       (select token_limit from public.guest_grants g where g.user_id = u.id limit 1) as guest_tokens,
-       (select sum(tokens) from public.company_token_ledger l where l.user_id = u.id) as tokens_used,
-       (select count(*) from public.tasks t where t.requested_by_user_id = u.id)      as tasks
-from public.users u
-join public.companies c on c.id = u.company_id
-where c.join_code = 'TEST-TELCO'
-order by u.role;

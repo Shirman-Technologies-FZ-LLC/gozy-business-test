@@ -26,13 +26,3 @@ alter table public.business_activations enable row level security;   -- backend 
 
 -- new people (company QR, no list) are created before their name is known
 alter table public.users alter column given_name drop not null;
-
--- ACME test company: its email domain for the QR way (test only)
-update public.companies set email_domains = '{acme.test,acme.com}' where join_code = 'TEST-ACME';
-
--- ── TEST ── shows the table is ready and ACME's QR message + domains.
-select c.account_id, c.name,
-       'Hi Gozy, activate · ' || c.account_id as qr_message,
-       array_to_string(c.email_domains, ', ') as email_domains,
-       (select count(*) from public.business_activations) as activations_so_far
-from public.companies c where c.join_code = 'TEST-ACME';

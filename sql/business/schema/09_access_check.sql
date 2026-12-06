@@ -133,36 +133,3 @@ begin
 end $$;
 
 revoke all on function public.business_access_check(uuid, jsonb) from public, anon, authenticated;
-
--- ── TEST ── the examples from the 1.2 picture (ACME + guest John of the first test company).
--- Ravi is blocked for one moment for line 8 only, then unblocked again in the same run.
-drop table if exists pg_temp.access_test;
-create temp table access_test (n int, asks text, answer text, reason text);
-
-with r(n, asks, who, req) as (values
-  (1, 'Layla: office now',                     'Layla', '{}'::jsonb),
-  (2, 'Ravi: office at 11 PM (Tuesday)',       'Ravi',  '{"pickup_at":"2026-12-08T23:00:00+04:00"}'),
-  (3, 'Ravi: executive car',                   'Ravi',  '{"pickup_at":"2026-12-08T09:00:00+04:00","vehicle_type":"executive"}'),
-  (4, 'Ahmed: to Dubai Mall',                  'Ahmed', '{"pickup_company_place":true,"dropoff_company_place":true}'),
-  (5, 'Ahmed: to a home address',              'Ahmed', '{"pickup_company_place":true,"dropoff_company_place":false}'),
-  (6, 'Maria: personal trip',                  'Maria', '{"trip_type":"personal"}'),
-  (7, 'Maria: book for a colleague',           'Maria', '{"for_others":true}'),
-  (9, 'Guest John: trip over his 10 tokens',   'John',  '{"tokens":11}')
-)
-insert into access_test
-select r.n, r.asks,
-       case when (j->>'allowed')::boolean then 'allowed' else 'not allowed' end,
-       coalesce(j->>'reason', '—')
-from r, lateral (select public.business_access_check(
-         (select id from public.users where given_name = r.who and status <> 'archived' limit 1), r.req) as j) x;
-
-update public.users set status = 'blocked' where given_name = 'Ravi' and family_name = 'Kumar' and status = 'active';
-insert into access_test
-select 8, 'Ravi when blocked',
-       case when (j->>'allowed')::boolean then 'allowed' else 'not allowed' end,
-       coalesce(j->>'reason', '— (' || (j->>'rule') || ')')
-from (select public.business_access_check(
-        (select id from public.users where given_name = 'Ravi' and family_name = 'Kumar' limit 1), '{}') as j) x;
-update public.users set status = 'active' where given_name = 'Ravi' and family_name = 'Kumar' and status = 'blocked';
-
-select * from access_test order by n;

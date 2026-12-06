@@ -1,3 +1,4 @@
+-- TEST data only (runs on the TEST server, never on LIVE).
 -- Gozy Business — Task 1.7 — test company ACME (TEST DATA ONLY, gozy-business-test)
 -- Run once in Supabase gozy-business-test, after 01–07. Safe to re-run (adds nothing the 2nd time).
 -- Phone numbers are dummies (+97150000001x). Swap them for real test phones before step 2.
@@ -90,24 +91,3 @@ exception when others then
 end $$;
 
 commit;
-
--- ── TEST ── Expect 16 rows: 1 company (1,000 tokens · 2 team + 1 exec), 5 places, 5 users, 3 cars,
--- and 2 drivers listed at the end.
-select 'company' as what, c.account_id as code, c.name,
-       p.base_tokens || ' tokens · ' || p.team_vehicles || ' team + ' || p.executive_vehicles || ' exec' as detail
-from public.companies c join public.company_packages p on p.company_id = c.id and p.status = 'active'
-where c.join_code = 'TEST-ACME'
-union all
-select 'place', coalesce(cp.code, 'shared'), cp.label, coalesce((select code from public.sites s where s.id = cp.site_id), '')
-from public.company_places cp join public.companies c on c.id = cp.company_id where c.join_code = 'TEST-ACME'
-union all
-select 'user', u.gozy_id, u.full_name, u.role || ' · ' || a.vehicle_type || case when a.dedicated_car then ' · dedicated car' else '' end
-from public.users u join public.companies c on c.id = u.company_id join public.access_profiles a on a.user_id = u.id
-where c.join_code = 'TEST-ACME'
-union all
-select 'car', v.plate, v.make_model, v.vehicle_type || ' · ' || coalesce((select code from public.sites s where s.id = v.site_id), '')
-from public.vehicles v where v.plate in ('TEST A 11111','TEST A 22222','TEST A 33333')
-union all
-select 'driver', d.phone, d.name, coalesce(d.status, '')
-from public.drivers d where d.phone in ('+971500000015','+971500000016')
-order by 1, 2;

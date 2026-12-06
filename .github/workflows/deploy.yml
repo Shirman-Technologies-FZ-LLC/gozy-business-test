@@ -3,7 +3,7 @@ name: Deploy Gozy Business
 on:
   push:
     branches: [main]
-    paths-ignore: ['command-center/**', 'driver-app/**', 'README.md']   # these do not change the server
+    paths-ignore: ['command-center/**', 'driver-app/**', 'portal/**', 'README.md', 'docs/**']   # these do not change the server
   workflow_dispatch:
 concurrency:
   group: deploy-${{ github.repository }}
@@ -36,7 +36,7 @@ jobs:
         id: build
         run: |
           IMAGE=${{ steps.login-ecr.outputs.registry }}/$ECR_REPO:${{ steps.pick.outputs.tag }}-${{ github.sha }}
-          docker build -t $IMAGE -f apps/api/Dockerfile .
+          docker build --build-arg GOZY_ENV=${{ steps.pick.outputs.tag }} -t $IMAGE -f apps/api/Dockerfile .
           docker push $IMAGE
           echo "image=$IMAGE" >> $GITHUB_OUTPUT
       - name: Current task

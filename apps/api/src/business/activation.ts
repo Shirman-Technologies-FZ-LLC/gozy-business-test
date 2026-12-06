@@ -168,7 +168,9 @@ async function sendNewCode(s: Session, say: (masked: string) => string) {
            test_code = ${sent ? null : code}, updated_at = now()
      where id = ${s.id}`)
   if (!sent && emailIsSetUp()) console.warn(`[business] activation code email failed for ${s.email}`)
-  await sendText(s.phone, say(mask(s.email!)))
+  // TEST server without an email sender: show the code in WhatsApp so the whole flow can be tested (AK, 6 Dec).
+  const testLine = !sent && process.env.GOZY_ENV === 'test' ? `\n\nTest code: ${code}` : ''
+  await sendText(s.phone, say(mask(s.email!)) + testLine)
 }
 
 // 4 · the code

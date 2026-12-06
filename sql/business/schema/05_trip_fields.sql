@@ -57,18 +57,3 @@ end $$;
 create index if not exists recurring_company on public.recurring_bookings (company_id) where company_id is not null;
 
 commit;
-
--- ── TEST ── (no test trip is created, so no WhatsApp or driver message is sent)
--- Expect 17 rows: 10 new bookings fields + 4 new recurring_bookings fields,
--- subscriber_id on both (is_nullable = YES) and how booking_ref is made (unchanged B2C rule).
-select table_name, column_name, data_type, is_nullable
-from information_schema.columns
-where table_schema = 'public'
-  and ((table_name = 'bookings' and column_name in ('company_id','user_id','booked_by_user_id','task_id','team_ref',
-        'is_come','vehicle_type','vehicle_id','outside_access','outside_access_reason','subscriber_id'))
-    or (table_name = 'recurring_bookings' and column_name in ('company_id','user_id','booked_by_user_id','vehicle_type','subscriber_id')))
-union all
-select 'bookings', 'booking_ref (rule)', coalesce(column_default, 'set by trigger'), is_nullable
-from information_schema.columns
-where table_schema = 'public' and table_name = 'bookings' and column_name = 'booking_ref'
-order by 1, 2;

@@ -34,6 +34,7 @@ import { extractCheckinTap, handleCheckinTap } from './commute/checkin'         
 import { registerWebRoutes, isWebActivation, handleWebActivation, maskCode } from './web'   // website checkout — inert unless WEB_CHECKOUT=on
 import { isBusinessActivation, handleBusinessActivation } from './business/activation'   // Gozy Business 1.3
 import { registerPortalPeopleRoutes } from './business/portalPeople'                     // Gozy Business 1.5
+import { runBusinessMigrations, lastMigrationRun } from './business/migrate'                                // Gozy Business: DB changes applied on start
 import { trace } from './trace'   // request-id tracing → system_events (Build 1b)
 import { recordInbound } from './window'   // WhatsApp 24-hour window clock
 import { deliverPendingFollowup } from './followup'   // Build 5 — full message after a template
@@ -773,6 +774,8 @@ registerWaitCharges()      // Build 27: wait & no-show ride charges, every 30s (
 registerWebRoutes(app)     // website checkout routes — inert unless WEB_CHECKOUT=on
 registerOpsRoutes(app)     // P1: /api/ops/* manage & cancel — 503 unless OPS_API_KEY is set
 registerPortalPeopleRoutes(app)   // Gozy Business 1.5: /api/portal/* — customer portal, Admin login only
+// Gozy Business: build + database-change status (no data, file names only) — lets the team check a deploy without DB access.
+app.get('/api/business/status', c => c.json({ env: process.env.GOZY_ENV ?? null, migrations: lastMigrationRun }))
 registerPlanActionsCheck() // P1: nightly check 02:xx Dubai (log vs rides) → ops alert
 registerCommutePlanner()   // P2.5: main → backups → nearest, 20-min rule, every 30 min for the next days
 registerCommuteJobs()      // B2: green card again when the main driver is set · 6 PM start reminder · B3: Saturday / Sunday cycle, check-in cards, reminders
@@ -780,6 +783,9 @@ registerEtaWatch()         // P2.6: every minute: must-leave check (free) + Goog
 registerTripChat()         // Build 24a: driver chat relay (every 3 s) — TRIP_CHAT=off disables
 if (JOURNEY_CHANGES_ENABLED) setInterval(() => { void journeyTick() }, 10_000).unref?.()   // Build 24b: driver told about route changes (retries) + expiry
 startSilenceWatch((p, r, d) => sendOpsAlert(p, r, d).then(() => {}))   // 15 Oct (tracking step 4): a ride whose phone is quiet 2 min → ops told
+// Gozy Business: apply pending database changes (sql/business) right after start. Never blocks or crashes start-up.
+void runBusinessMigrations().catch((e: any) => console.error('[migrate] crashed:', e?.message))
+
 serve({ fetch: app.fetch, port: PORT }, () => {
   console.log(`🚗 Gozy API running on port ${PORT}`)
   console.log(`   AI provider: ${process.env.AI_PROVIDER ?? 'claude (default)'}`)

@@ -14,6 +14,10 @@ RUN pnpm install --frozen-lockfile
 
 COPY packages/db/ ./packages/db/
 COPY apps/api/ ./apps/api/
+# Gozy Business: database changes the server applies itself on start (src/business/migrate.ts)
+COPY sql/business/ ./sql/business/
+ARG GOZY_ENV=
+ENV GOZY_ENV=$GOZY_ENV
 
 # Gozy brand fonts (Cabinet Grotesk, General Sans, JetBrains Mono) for the WhatsApp
 # cards. Installed as system fonts so @resvg/resvg-js resolves them by family name.
