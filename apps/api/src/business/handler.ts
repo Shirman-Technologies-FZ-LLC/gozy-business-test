@@ -16,9 +16,10 @@ import { trace } from '../trace'
 import { BusinessUser } from './whoIsWriting'
 import { brain, Reading, dubaiNow, parseDubai, DUBAI_OFFSET_MS } from './brain'
 import { findPlace, placeFromPin, Place } from './geo'
-import { TripDraft, quote, createTrip, pickupInstant, upcomingTrips, tripByRef, cancelQuote, cancelTrip, tripById, TripRow } from './trips'
+import { TripDraft, quote, createTrip, pickupInstant, upcomingTrips, tripByRef, cancelQuote, cancelTrip, tripById, TripRow, changeTrip, draftOfTrip } from './trips'
 import { checkAccess } from './accessCheck'
 import { assignTrip, ASSIGN_AHEAD_MIN } from './dispatch'
+import { findColleague } from './people'
 import { BT, whenLabel, clock, trackUrl } from './texts'
 import { ensureTripMessages } from './tripMessages'
 
@@ -27,6 +28,9 @@ const rowsOf = (r: any): any[] => (r?.rows ?? (Array.isArray(r) ? r : [])) as an
 interface DraftData extends TripDraft {
   history?: Array<{ role: 'user' | 'gozy'; text: string }>
   pendingCancel?: string | null
+  forUserId?: string | null          // booking for a colleague
+  forName?: string | null
+  editing?: { id: string; ref: string } | null   // changing a booked trip
 }
 type Step = 'collect' | 'confirm' | 'cancel_confirm'
 interface Draft { data: DraftData; step: Step }
@@ -114,9 +118,18 @@ async function onText(phone: string, u: BusinessUser, d: Draft, text: string) {
     case 'cancel': return askCancel(phone, u, d, r.booking_ref ?? null)
     case 'status': return status(phone, u, d, r.booking_ref ?? null)
     case 'my_trips': return listTrips(phone, u, d)
-    case 'change':
-      if (!r.booking_ref && (d.step === 'confirm' || hasAny(d.data))) return applyBooking(phone, u, d, r)
-      return reply(phone, d, BT.changeHow(r.booking_ref ?? (await upcomingTrips(u.userId, 1))[0]?.ref ?? ''))
+    case 'change': {
+      if (!r.booking_ref && (d.step === 'confirm' || hasAny(d.data)) && !d.data.editing) return applyBooking(phone, u, d, r)
+      const t = await pickTrip(u, r.booking_ref ?? null)
+      if (t === 'many') return listTrips(phone, u, d, BT.whichTrip)
+      if (!t) return reply(phone, d, r.booking_ref ? BT.tripNotFound(r.booking_ref) : BT.noTrips)
+      if (t.enRoute || t.started || ['cancelled', 'completed', 'no_show'].includes(t.status)) return reply(phone, d, BT.cannotChangeNow(t.ref))
+      const loaded = await draftOfTrip(t.id)
+      if (!loaded) return reply(phone, d, BT.tripNotFound(t.ref))
+      d.data = { history: d.data.history, ...loaded.draft, editing: { id: t.id, ref: t.ref }, forUserId: loaded.forUserId, forName: loaded.forName }
+      if (!r.pickup && !r.dropoff && !r.when && !r.stops?.length && !r.vehicle) { d.step = 'collect'; return reply(phone, d, BT.editHint) }
+      return applyBooking(phone, u, d, { ...r, booking_ref: null })
+    }
     case 'book': return applyBooking(phone, u, d, r)
     case 'help': return reply(phone, d, r.reply?.trim() || BT.help)
     default:
@@ -125,9 +138,10 @@ async function onText(phone: string, u: BusinessUser, d: Draft, text: string) {
   }
 }
 
-function hasAny(x: DraftData) { return !!(x.pickup || x.dropoff || x.when || x.stops?.length) }
+function hasAny(x: DraftData) { return !!(x.pickup || x.dropoff || x.when || x.stops?.length || x.editing) }
 function publicDraft(x: DraftData) {
-  return { pickup: x.pickup?.label ?? null, dropoff: x.dropoff?.label ?? null, stops: (x.stops ?? []).map(s => s.label), when: x.when ?? null, vehicle: x.vehicle ?? null }
+  return { pickup: x.pickup?.label ?? null, dropoff: x.dropoff?.label ?? null, stops: (x.stops ?? []).map(s => s.label), when: x.when ?? null,
+           vehicle: x.vehicle ?? null, for: x.forName ?? null, changing_trip: x.editing?.ref ?? null }
 }
 
 async function placeNames(u: BusinessUser): Promise<string[]> {
@@ -155,6 +169,14 @@ async function applyBooking(phone: string, u: BusinessUser, d: Draft, r: Reading
     for (const w of r.stops) { const p = await resolve(w); if (p === 'missing') return reply(phone, d, BT.notFound(w)); if (p) st.push(p) }
     d.data.stops = st
   }
+  if (r.for_person && !d.data.editing) {
+    if (!u.access?.bookForOthers) return reply(phone, d, BT.onlyYourself)
+    const f = await findColleague(u.company.id, r.for_person)
+    if (f.kind === 'none') return reply(phone, d, BT.noPerson(r.for_person))
+    if (f.kind === 'many') return reply(phone, d, BT.whichPerson(r.for_person, f.names))
+    if (f.user.status !== 'active') return reply(phone, d, BT.personNotActive(f.user.fullName))
+    if (f.user.id !== u.userId) { d.data.forUserId = f.user.id; d.data.forName = f.user.fullName }
+  }
   if (r.when) d.data.when = r.when
   if (r.vehicle) d.data.vehicle = r.vehicle
   if (r.flight_no) d.data.flightNo = r.flight_no
@@ -172,20 +194,13 @@ async function next(phone: string, u: BusinessUser, d: Draft) {
   if (!at) { x.when = null; return reply(phone, d, BT.askWhen) }
   if (x.when !== 'now' && at.getTime() < Date.now() - 2 * 60_000) { x.when = null; return reply(phone, d, BT.pastTime) }
 
-  const vehicle = chooseVehicle(u, x.vehicle ?? null)
-  const access = await checkAccess(u.userId, {
-    pickupAt: at, vehicleType: vehicle,
-    pickupCompanyPlace: x.pickup.kind === 'office' || x.pickup.kind === 'shared',
-    dropoffCompanyPlace: x.dropoff.kind === 'office' || x.dropoff.kind === 'shared',
-  })
-  if (!access.allowed) {
-    trace.event({ stage: 'net', name: 'business_access_denied', payload: { rule: access.rule } })
-    return reply(phone, d, access.reason ?? BT.busy)
-  }
+  const vehicle = await vehicleFor(u, x)
+  const denied = await accessDenied(u, x, at, vehicle)
+  if (denied) return reply(phone, d, denied)
   d.step = 'confirm'
   const card = BT.confirmCard({
     when: x.when === 'now' ? 'Now' : whenLabel(at), from: x.pickup.label, to: x.dropoff.label, stops: (x.stops ?? []).map(s => s.label),
-    car: vehicle === 'executive' ? 'Executive car' : 'Team car', note: x.note, flight: x.flightNo,
+    car: vehicle === 'executive' ? 'Executive car' : 'Team car', note: x.note, flight: x.flightNo, forName: x.forName, change: x.editing?.ref ?? null,
   })
   return buttons(phone, d, card, [{ id: BTN.confirm, title: 'Confirm' }, { id: BTN.change, title: 'Change' }, { id: BTN.drop, title: 'Cancel' }])
 }
@@ -198,22 +213,61 @@ export function chooseVehicle(u: Pick<BusinessUser, 'access'>, asked: 'team' | '
   return asked ?? 'team'
 }
 
+/** The car type follows the RIDER's access (a colleague's when booking for them). */
+async function vehicleFor(u: BusinessUser, x: DraftData): Promise<'team' | 'executive'> {
+  if (!x.forUserId) return chooseVehicle(u, x.vehicle ?? null)
+  const r = rowsOf(await db.execute(sql`select vehicle_type from access_profiles where user_id = ${x.forUserId}::uuid`))[0]
+  return chooseVehicle({ access: { vehicleType: r?.vehicle_type ?? 'any' } as any }, x.vehicle ?? null)
+}
+
+/** null = allowed; otherwise the one line to tell the user. Booker (for others) and rider are both checked. */
+async function accessDenied(u: BusinessUser, x: DraftData, at: Date, vehicle: 'team' | 'executive'): Promise<string | null> {
+  const req = { pickupAt: at, vehicleType: vehicle,
+    pickupCompanyPlace: x.pickup!.kind === 'office' || x.pickup!.kind === 'shared', dropoffCompanyPlace: x.dropoff!.kind === 'office' || x.dropoff!.kind === 'shared' }
+  if (x.forUserId) {
+    const mine = await checkAccess(u.userId, { forOthers: true })
+    if (!mine.allowed) return mine.reason ?? BT.onlyYourself
+  }
+  const a = await checkAccess(x.forUserId ?? u.userId, req)
+  if (a.allowed) return null
+  trace.event({ stage: 'net', name: 'business_access_denied', payload: { rule: a.rule, forOther: !!x.forUserId } })
+  return (x.forUserId && a.reason) ? `${x.forName}: ${a.reason}` : (a.reason ?? BT.busy)
+}
+
 async function book(phone: string, u: BusinessUser, d: Draft) {
   const x = d.data
   if (!x.pickup || !x.dropoff || !x.when) { d.step = 'collect'; return next(phone, u, d) }
-  const vehicle = chooseVehicle(u, x.vehicle ?? null)
+  const vehicle = await vehicleFor(u, x)
   const at = pickupInstant(x.when)!
   // check again at the moment of booking (the card may be old)
-  const access = await checkAccess(u.userId, { pickupAt: at, vehicleType: vehicle,
-    pickupCompanyPlace: x.pickup.kind === 'office' || x.pickup.kind === 'shared', dropoffCompanyPlace: x.dropoff.kind === 'office' || x.dropoff.kind === 'shared' })
-  if (!access.allowed) { d.step = 'collect'; return reply(phone, d, access.reason ?? BT.busy) }
+  const denied = await accessDenied(u, x, at, vehicle)
+  if (denied) { d.step = 'collect'; return reply(phone, d, denied) }
   const q = await quote(x)
-  const trip = await createTrip({ companyId: u.company.id, userId: u.userId, bookedByUserId: u.userId, draft: x, vehicleType: vehicle, quote: q })
+  if (x.editing) {
+    const ch = await changeTrip(x.editing.id, x, vehicle, q)
+    const ref = x.editing.ref
+    Object.assign(d, clearTrip(d))
+    if ('error' in ch) return reply(phone, d, BT.cannotChangeNow(ref))
+    if (ch.at.getTime() - Date.now() <= ASSIGN_AHEAD_MIN * 60_000) await assignTrip(x.editing.id)
+    await reply(phone, d, BT.changed(ref, whenLabel(ch.at)))
+    await ensureTripMessages(x.editing.id)
+    return
+  }
+  const riderId = x.forUserId ?? u.userId
+  const trip = await createTrip({ companyId: u.company.id, userId: riderId, bookedByUserId: u.userId, draft: x, vehicleType: vehicle, quote: q,
+                                  taskTitle: x.forUserId ? `Trip for ${x.forName}` : null })
+  const forName = x.forName
   Object.assign(d, clearTrip(d))
   const label = x.when === 'now' ? 'Pickup now' : whenLabel(trip.scheduledFor)
   let car = null
   if (trip.scheduledFor.getTime() - Date.now() <= ASSIGN_AHEAD_MIN * 60_000) car = await assignTrip(trip.bookingId)
-  await reply(phone, d, car ? BT.booked(trip.ref, label) : BT.bookedNoDriverYet(trip.ref, label))
+  if (forName) {
+    await reply(phone, d, BT.bookedFor(trip.ref, label, forName))
+    const rider = rowsOf(await db.execute(sql`select whatsapp from users where id = ${riderId}::uuid`))[0]
+    if (rider?.whatsapp) await sendText(String(rider.whatsapp).replace(/\D/g, ''), BT.bookedForYou(u.fullName, trip.ref, label, x.pickup.label, x.dropoff.label))
+  } else {
+    await reply(phone, d, car ? BT.booked(trip.ref, label) : BT.bookedNoDriverYet(trip.ref, label))
+  }
   await ensureTripMessages(trip.bookingId)            // driver card right away when a car was found
 }
 

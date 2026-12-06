@@ -161,7 +161,8 @@ export async function driverAction(driverId: string, id: string, action: DriverA
 export async function recordLocation(driverId: string, p: { lat: number; lng: number; heading?: number; speed?: number; at?: string }) {
   if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return
   const trip = await one(sql`select id from bookings where driver_id = ${driverId}::uuid and en_route_at is not null
-    and status not in ('completed','cancelled','no_show','reset') order by scheduled_for limit 1`)
+    and status not in ('completed','cancelled','no_show','reset')
+    order by (journey_started_at is not null) desc, (arrived_at is not null) desc, en_route_at desc limit 1`)   // the trip he is really doing
   await db.execute(sql`insert into driver_locations (driver_id, booking_id, lat, lng, heading, speed_kmh, recorded_at)
     values (${driverId}::uuid, ${trip?.id ?? null}, ${p.lat}, ${p.lng}, ${p.heading != null ? Math.round(p.heading) : null},
             ${p.speed != null ? Math.round(p.speed * 3.6 * 10) / 10 : null}, ${(p.at ? new Date(p.at) : new Date()).toISOString()}::timestamptz at time zone 'UTC')`)

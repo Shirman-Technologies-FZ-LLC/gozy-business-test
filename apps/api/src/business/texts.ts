@@ -36,13 +36,21 @@ export const BT = {
   askWhen: 'When should Driver pick you up? You can say "now" or a time like "tomorrow 8:30 AM".',
   notFound: (words: string) => `I couldn't find "${words}". Please write the place name with the area, or share a location pin 📍.`,
   pastTime: 'That time has already passed. When should Driver pick you up?',
-  confirmCard: (x: { when: string; from: string; to: string; stops: string[]; car: string; note?: string | null; flight?: string | null }) =>
-    `🟡 *Please confirm your trip*\n\n🕒 ${x.when}\n📍 ${x.from}\n` +
+  confirmCard: (x: { when: string; from: string; to: string; stops: string[]; car: string; note?: string | null; flight?: string | null; forName?: string | null; change?: string | null }) =>
+    (x.change ? `🟡 *Please confirm the change · ${x.change}*\n\n` : `🟡 *Please confirm your trip*\n\n`) + (x.forName ? `👤 For ${x.forName}\n` : '') + `🕒 ${x.when}\n📍 ${x.from}\n` +
     x.stops.map(s => `➕ ${s}\n`).join('') +
     `🏁 ${x.to}\n🚘 ${x.car}` + (x.flight ? `\n✈️ ${x.flight}` : '') + (x.note ? `\n📝 ${x.note}` : ''),
   booked: (ref: string, when: string) => `✅ Trip booked · *${ref}*\n${when}. I'll send you the driver and car details shortly.`,
   bookedNoDriverYet: (ref: string, when: string) => `✅ Trip booked · *${ref}*\n${when}. I'll send you the driver and car details before the trip.`,
   notBooked: 'OK, nothing was booked. Write to me any time 🙂',
+  bookedFor: (ref: string, when: string, name: string) => `✅ Trip booked for ${name} · *${ref}*\n${when}. ${name} gets the same messages on WhatsApp.`,
+  bookedForYou: (booker: string, ref: string, when: string, from: string, to: string) => `👋 ${booker} booked a trip for you · *${ref}*\n🕒 ${when}\n📍 ${from} → ${to}\nI'll send you the driver and car details.`,
+  onlyYourself: 'You can book trips only for yourself. Please ask your Admin if you need to book for others.',
+  whichPerson: (name: string, list: string[]) => `I found more than one "${name}": ${list.join(', ')}. Please write the full name.`,
+  noPerson: (name: string) => `I couldn't find "${name}" in your company. Please write the full name, or ask your Admin to add them.`,
+  personNotActive: (name: string) => `${name} hasn't activated Gozy yet, so I can't send them the trip details. Please ask them to scan the company QR first.`,
+  changed: (ref: string, when: string) => `✅ Trip ${ref} is changed · ${when}. I'll send the driver details again if they change.`,
+  cannotChangeNow: (ref: string) => `Driver is already on the way for trip ${ref}, so it can't be changed now. You can cancel it and book a new one.`,
   editHint: 'Sure. What would you like to change? (place, time or car)',
   driverCard: (x: { ref: string; when: string; from: string; to: string; driver: string; car: string; plate: string }) =>
     `🟢 *Trip confirmed · ${x.ref}*\n\n🕒 ${x.when}\n📍 ${x.from} → ${x.to}\n👤 Driver: ${x.driver}\n🚘 ${x.car} · ${x.plate}`,

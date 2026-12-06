@@ -26,6 +26,8 @@ export interface Reading {
   flight_no?: string | null
   booking_ref?: string | null
   note?: string | null
+  /** a colleague the trip is for ("book for Ravi") */
+  for_person?: string | null
   reply?: string | null
 }
 
@@ -55,6 +57,7 @@ const TOOL: Anthropic.Tool = {
       flight_no: { type: 'string', description: 'flight number for an airport pickup, e.g. EK203' },
       booking_ref: { type: 'string', description: 'trip code the user mentioned (A1234, S1234-02, RS1234-01)' },
       note: { type: 'string', description: 'a note for the driver ("2 bags", "gate 4")' },
+      for_person: { type: 'string', description: 'ONLY when the trip is for someone else ("book a car for Ravi", "for my colleague Maria Santos"): their name as written. Not for "me".' },
       reply: { type: 'string', description: 'ONLY for help / other: a short, polite answer (max 2 sentences). Gozy books company trips on WhatsApp.' },
     },
     required: ['intent'],
@@ -120,11 +123,17 @@ export function simpleRead(text: string, c: Pick<BrainContext, 'nowDubai'>): Rea
   if (NO.test(t)) return { intent: 'no' }
   const ref = /\b(RS\d{4}-\d{2}|S\d{4}-\d{2}|A\d{4,5})\b/i.exec(t)?.[1]?.toUpperCase() ?? null
   if (/\bcancel\b/i.test(t)) return { intent: 'cancel', booking_ref: ref }
+  if (ref && /\b(change|move|update)\b/i.test(t)) {
+    const r: Reading = { intent: 'change', booking_ref: ref }
+    const w = readWhen(t, c.nowDubai); if (w) r.when = w
+    const to = /\bto\s+(?!\d)(.+?)$/i.exec(t.replace(/\b(at|in)\s+\d.*$/i, ''))?.[1]; if (to && !w) r.dropoff = to.trim()
+    return r
+  }
   if (/\b(my trips|upcoming|bookings)\b/i.test(t)) return { intent: 'my_trips' }
   if (/\b(where is|where's|status|driver)\b/i.test(t)) return { intent: 'status', booking_ref: ref }
   if (/^(help|how)\b/i.test(t)) return { intent: 'help', reply: null }
   const r: Reading = { intent: 'book' }
-  const END = String.raw`(?=\s+(?:to|from|via|at)\s+|\s+in\s+\d|\s+(?:now|today|tomorrow|asap)\b|,|$)`
+  const END = String.raw`(?=\s+(?:to|from|via|at|for)\s+|\s+in\s+\d|\s+(?:now|today|tomorrow|asap)\b|,|$)`
   const from = new RegExp(String.raw`\bfrom\s+(.+?)` + END, 'i').exec(t)?.[1]
   const to = new RegExp(String.raw`\bto\s+(.+?)` + END, 'i').exec(t)?.[1]
   const via = new RegExp(String.raw`\bvia\s+(.+?)` + END, 'i').exec(t)?.[1]
@@ -133,6 +142,8 @@ export function simpleRead(text: string, c: Pick<BrainContext, 'nowDubai'>): Rea
   if (via) r.stops = [via.trim()]
   r.when = readWhen(t, c.nowDubai)
   if (/\bexecutive\b/i.test(t)) r.vehicle = 'executive'
+  const forWho = /\bfor\s+(?:my\s+colleague\s+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/.exec(t)?.[1]
+  if (forWho && !/^(Me|Tomorrow|Today)$/.test(forWho)) r.for_person = forWho
   const fl = /\b([A-Z]{2}\d{2,4})\b/.exec(t)?.[1]; if (fl && /flight|land/i.test(t)) r.flight_no = fl
   if (!r.pickup && !r.dropoff && !r.when && !r.stops) return { intent: 'other', reply: null }
   return r

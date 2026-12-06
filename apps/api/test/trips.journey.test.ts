@@ -204,3 +204,52 @@ describe('places and rules', () => {
     expect((await last(MARIA)).text).toMatch(/Where are you going/)
   })
 })
+
+describe('book for a colleague (B3.9) and change a booked trip', () => {
+  const LAYLA = '971500000010'
+  it('a user without "book for others" cannot', async () => {
+    await say(MARIA, 'from the office to Dubai Mall for Ravi in 2 hours'.replace('2 hours', '120 min'))
+    expect((await last(MARIA)).text).toBe('You can book trips only for yourself. Please ask your Admin if you need to book for others.')
+    await say(MARIA, 'no')
+  })
+  it('Admin books for Ravi: card says who; Ravi is told; one task holds the trip', async () => {
+    await say(LAYLA, 'from the office to Dubai Mall for Ravi in 100 min')
+    const card = await last(LAYLA)
+    expect(card.text).toMatch(/👤 For Ravi Kumar/); expect(card.text).toMatch(/Team car/)
+    await tap(LAYLA, 'bk_confirm')
+    const booked = (await texts(LAYLA)).filter(x => x.startsWith('✅ Trip booked for Ravi Kumar')).pop()!
+    const ref = refIn(booked)
+    const b = await tripOf(ref)
+    const ravi = (await pg`select id from users where whatsapp = '+971500000012'`)[0].id
+    const layla = (await pg`select id from users where whatsapp = '+971500000010'`)[0].id
+    expect(b.user_id).toBe(ravi); expect(b.booked_by_user_id).toBe(layla)
+    const task = (await pg`select code, status, title from tasks where id = ${b.task_id}`)[0]
+    expect(task.code).toMatch(/^T-\d{5}$/); expect(task.status).toBe('confirmed'); expect(task.title).toBe('Trip for Ravi Kumar')
+    expect((await texts(RAVI)).some(x => x.startsWith(`👋 Layla Haddad booked a trip for you · *${ref}*`))).toBe(true)
+    // both get the driver card
+    if (b.driver_id) {
+      expect((await texts(RAVI)).some(x => x.startsWith(`🟢 *Trip confirmed · ${ref}*`))).toBe(true)
+      expect((await texts(LAYLA)).some(x => x.startsWith(`🟢 *Trip confirmed · ${ref}*`))).toBe(true)
+    }
+  })
+  it('change the time of a booked trip → confirm card → changed; car found again', async () => {
+    await say(MARIA, 'from the office to Dubai Mall tomorrow at 11am')
+    await tap(MARIA, 'bk_confirm')
+    const ref = refIn((await texts(MARIA)).filter(x => x.startsWith('✅ Trip booked')).pop()!)
+    await say(MARIA, `change ${ref} to tomorrow at 2pm`)
+    const card = await last(MARIA)
+    expect(card.text).toMatch(new RegExp(`Please confirm the change · ${ref}`)); expect(card.text).toMatch(/Tomorrow 2:00 PM/)
+    await tap(MARIA, 'bk_confirm')
+    expect((await last(MARIA)).text).toMatch(new RegExp(`^✅ Trip ${ref} is changed · Tomorrow 2:00 PM`))
+    const b = await tripOf(ref)
+    expect(new Date(b.scheduled_for).toISOString().slice(11, 16)).toBe('10:00')   // 2 PM Dubai = 10:00 UTC
+    expect((await pg`select count(*)::int as n from bookings where booking_ref = ${ref}`)[0].n).toBe(1)
+  })
+  it('cannot change once Driver is on the way', async () => {
+    const b = (await pg`select booking_ref from bookings where company_id is not null and en_route_at is not null and status <> 'completed' and status <> 'cancelled' limit 1`)[0]
+    if (!b) return
+    const owner = (await pg`select u.whatsapp from bookings bk join users u on u.id = bk.user_id where bk.booking_ref = ${b.booking_ref}`)[0].whatsapp.replace(/\D/g, '')
+    await say(owner, `change ${b.booking_ref} to tomorrow at 3pm`)
+    expect((await last(owner)).text).toMatch(/can't be changed now/)
+  })
+})

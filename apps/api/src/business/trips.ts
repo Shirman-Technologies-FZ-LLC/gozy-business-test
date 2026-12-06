@@ -51,6 +51,8 @@ export interface CreatedTrip { bookingId: string; ref: string; scheduledFor: Dat
 
 export async function createTrip(x: {
   companyId: string; userId: string; bookedByUserId: string; draft: TripDraft; vehicleType: 'team' | 'executive'; quote: Quote
+  /** an order for someone else → one task (T-12345) that holds the trip */
+  taskTitle?: string | null
 }): Promise<CreatedTrip> {
   const d = x.draft
   const at = pickupInstant(d.when) ?? new Date()
@@ -72,6 +74,11 @@ export async function createTrip(x: {
   // B2C code rule A####. The Supabase trigger may have set it already — keep that one.
   const ref = String(rowsOf(await db.execute(sql`
     update bookings set booking_ref = coalesce(booking_ref, business_next_booking_ref()) where id = ${id}::uuid returning booking_ref`))[0].booking_ref)
+  if (x.taskTitle) {
+    await db.execute(sql`with t as (insert into tasks (company_id, requested_by_user_id, channel, title, status)
+      values (${x.companyId}::uuid, ${x.bookedByUserId}::uuid, 'whatsapp', ${x.taskTitle}, 'confirmed') returning id)
+      update bookings set task_id = (select id from t) where id = ${id}::uuid`)
+  }
   const stops = d.stops ?? []
   for (let i = 0; i < stops.length; i++) {
     await db.execute(sql`insert into stops (booking_id, sequence, address, lat, lng) values (${id}::uuid, ${i + 1}, ${stops[i].address}, ${stops[i].lat}, ${stops[i].lng})`)
@@ -81,7 +88,7 @@ export async function createTrip(x: {
 }
 
 function wpOf(p: Place) {
-  return { address: p.address, lat: p.lat, lng: p.lng, place_name: p.label, emirate: p.emirate, kind: p.kind, office_id: p.officeId ?? null }
+  return { address: p.address, lat: p.lat, lng: p.lng, place_name: p.label, emirate: p.emirate, kind: p.kind, office_id: p.officeId ?? null, airport: !!p.airport }
 }
 
 export interface TripRow {
@@ -150,8 +157,62 @@ export async function cancelTrip(bookingId: string, by: 'user' | 'admin' | 'ops'
      returning id`))
   if (!r.length) return { already: true, tokens: 0 }
   if (tokens > 0 && by !== 'ops') await chargeTrip(bookingId, 'cancel', tokens)
+  await db.execute(sql`update tasks set status = 'cancelled', updated_at = now() where id = (select task_id from bookings where id = ${bookingId}::uuid)
+    and status not in ('completed','cancelled')`)
   // the offer to the driver (if any) is closed
   try { await db.execute(sql`update assignment_offers set status = 'expired' where booking_id = ${bookingId}::uuid and status = 'pending'`) } catch { /* table missing in some tests */ }
   trace.event({ stage: 'tool_result', name: 'business_trip_cancelled', payload: { bookingId, by, tokens } })
   return { already: false, tokens }
+}
+
+/** A booked trip as a draft (to change it). */
+export async function draftOfTrip(id: string): Promise<{ draft: TripDraft; forUserId: string | null; forName: string | null } | null> {
+  const b = rowsOf(await db.execute(sql`select b.waypoints, b.scheduled_for, b.vehicle_type, b.flight_no, b.note, b.user_id, b.booked_by_user_id, u.full_name
+    from bookings b left join users u on u.id = b.user_id where b.id = ${id}::uuid`))[0]
+  if (!b) return null
+  const wp: any[] = Array.isArray(b.waypoints) ? b.waypoints : JSON.parse(b.waypoints ?? '[]')
+  const toPlace = (w: any): Place => ({ label: w.place_name ?? w.address, address: w.address, lat: w.lat ?? null, lng: w.lng ?? null, emirate: w.emirate ?? null,
+                                        kind: w.kind ?? 'google', officeId: w.office_id ?? null, airport: false })
+  const at = asUtc(b.scheduled_for)
+  const p = (n: number) => String(n).padStart(2, '0')
+  const dub = new Date(at.getTime() + 4 * 3600_000)
+  const when = `${dub.getUTCFullYear()}-${p(dub.getUTCMonth() + 1)}-${p(dub.getUTCDate())} ${p(dub.getUTCHours())}:${p(dub.getUTCMinutes())}`
+  const pick = wp.find(w => w.type === 'pickup'), drop = wp.find(w => w.type === 'destination')
+  const other = b.user_id !== b.booked_by_user_id
+  return {
+    draft: { pickup: pick ? { ...toPlace(pick), airport: !!pick.airport } : null, dropoff: drop ? toPlace(drop) : null,
+             stops: wp.filter(w => w.type === 'stop').map(toPlace), when, vehicle: b.vehicle_type ?? null, flightNo: b.flight_no, note: b.note },
+    forUserId: other ? String(b.user_id) : null, forName: other ? String(b.full_name ?? '') : null,
+  }
+}
+
+/** Change a trip that has not started (Driver not on the way). New time / type → the car is found again. */
+export async function changeTrip(id: string, d: TripDraft, vehicleType: 'team' | 'executive', q: Quote): Promise<{ at: Date } | { error: string }> {
+  const at = pickupInstant(d.when) ?? new Date()
+  const wp = [
+    { ...wpOf(d.pickup!), type: 'pickup' },
+    ...(d.stops ?? []).map(s => ({ ...wpOf(s), type: 'stop' })),
+    { ...wpOf(d.dropoff!), type: 'destination' },
+  ]
+  const before = rowsOf(await db.execute(sql`select scheduled_for, vehicle_type from bookings where id = ${id}::uuid`))[0]
+  const moved = !before || asUtc(before.scheduled_for).getTime() !== at.getTime() || before.vehicle_type !== vehicleType
+  const r = rowsOf(await db.execute(sql`
+    update bookings set waypoints = ${JSON.stringify(wp)}::jsonb, scheduled_for = ${at.toISOString()}::timestamptz at time zone 'UTC',
+           vehicle_type = ${vehicleType}, est_tokens = ${q.tokens}, est_km = ${q.km}, rides_declared = ${Math.min(99, q.tokens)},
+           km_estimated = ${q.km != null ? Math.round(q.km) : null}, pickup_is_office = ${d.pickup?.kind === 'office'},
+           airport_pickup = ${!!d.pickup?.airport}, flight_no = ${d.flightNo ?? null}, note = ${d.note ?? null},
+           driver_id = case when ${moved} then null else driver_id end, vehicle_id = case when ${moved} then null else vehicle_id end,
+           status = case when ${moved} then 'scheduled' else status end, acknowledged_at = case when ${moved} then null else acknowledged_at end
+     where id = ${id}::uuid and en_route_at is null and journey_started_at is null and status in ('scheduled','assigned','confirmed')
+     returning id`))
+  if (!r.length) return { error: 'started' }
+  await db.execute(sql`delete from stops where booking_id = ${id}::uuid and stop_confirmed_at is null`)
+  const stops = d.stops ?? []
+  for (let i = 0; i < stops.length; i++) {
+    await db.execute(sql`insert into stops (booking_id, sequence, address, lat, lng) values (${id}::uuid, ${i + 1}, ${stops[i].address}, ${stops[i].lat}, ${stops[i].lng})`)
+  }
+  // the user is told the (new) driver and tracking again
+  if (moved) await db.execute(sql`delete from business_trip_events where booking_id = ${id}::uuid and (kind like 'driver:%' or kind = 'tracking')`)
+  trace.event({ stage: 'tool_result', name: 'business_trip_changed', payload: { id, at: at.toISOString(), moved } })
+  return { at }
 }

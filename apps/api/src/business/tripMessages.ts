@@ -84,6 +84,8 @@ export async function completeBusinessTrip(bookingId: string, km: number): Promi
   for (const p of price.parts) await chargeTrip(bookingId, p.reason, p.tokens, { km: p.reason === price.parts[0].reason ? km : null })
   const used = await tripTokensUsed(bookingId)
   await db.execute(sql`update bookings set rides_deducted = ${Math.min(99, used)} where id = ${bookingId}::uuid`)
+  await db.execute(sql`update tasks set status = 'completed', updated_at = now() where id = (select task_id from bookings where id = ${bookingId}::uuid)
+    and status not in ('completed','cancelled')`)
   await tell(bookingId, 'completed', BT.completed({ ref: String(b.booking_ref ?? ''), km: Math.round(km * 10) / 10, tokens: used }))
   return { tokens: used }
 }
