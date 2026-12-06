@@ -833,3 +833,65 @@ export type Site                     = typeof sites.$inferSelect
 export type Vehicle                  = typeof vehicles.$inferSelect
 export type NewVehicle               = typeof vehicles.$inferInsert
 export type DriverVehicleAssignment  = typeof driver_vehicle_assignments.$inferSelect
+
+// Task 1.4 (6 Dec 2026) — SQL: sql/business/04_tokens_tasks_invoices.sql
+
+// ── B12. company_token_ledger ── every token used; never edited/deleted (fix = 'correction' row)
+export const company_token_ledger = pgTable('company_token_ledger', {
+  id:         uuid('id').primaryKey().defaultRandom(),
+  company_id: uuid('company_id').notNull().references(() => companies.id),
+  person_id:  uuid('person_id').references(() => people.id),
+  booking_id: uuid('booking_id').references(() => bookings.id),
+  month:      date('month').notNull().default(sql`date_trunc('month', now() at time zone 'Asia/Dubai')::date`), // DB default: first day of month (Dubai)
+  reason:     text('reason').notNull(),
+  // trip / short_trip / airport / stop / waiting / stay_with_me / no_show / cancel / extra_km / carry_over / correction
+  tokens:     decimal('tokens', { precision: 8, scale: 1 }).notNull(),
+  km:         decimal('km', { precision: 8, scale: 1 }),
+  note:       text('note'),
+  created_by: text('created_by').notNull().default('system'),  // system / ops
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// ── B13. tasks ── task board; code T-48213 (DB, random); status only moves forward
+export const tasks = pgTable('tasks', {
+  id:           uuid('id').primaryKey().defaultRandom(),
+  code:         text('code').unique(),
+  company_id:   uuid('company_id').notNull().references(() => companies.id),
+  requested_by: uuid('requested_by').references(() => people.id),
+  channel:      text('channel').notNull(),                      // whatsapp / email / portal
+  title:        text('title').notNull(),
+  status:       text('status').notNull().default('communication'),
+  // communication → confirmed → pick_up → drop_off → completed / cancelled
+  created_at:   timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at:   timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// ── B14. invoices ── 1 per company per month; invoice_no INV-DC482-2612 (DB)
+export const invoices = pgTable('invoices', {
+  id:                   uuid('id').primaryKey().defaultRandom(),
+  invoice_no:           text('invoice_no').unique(),
+  company_id:           uuid('company_id').notNull().references(() => companies.id),
+  month:                date('month').notNull(),
+  base_tokens:          decimal('base_tokens', { precision: 10, scale: 1 }).notNull(),
+  carry_over_in:        decimal('carry_over_in', { precision: 10, scale: 1 }).notNull().default('0'),
+  used_tokens:          decimal('used_tokens', { precision: 10, scale: 1 }).notNull().default('0'),
+  above_normal_tokens:  decimal('above_normal_tokens', { precision: 10, scale: 1 }).notNull().default('0'),
+  above_high_tokens:    decimal('above_high_tokens', { precision: 10, scale: 1 }).notNull().default('0'),
+  token_price_aed:      decimal('token_price_aed', { precision: 10, scale: 2 }).notNull().default('60'),
+  high_token_price_aed: decimal('high_token_price_aed', { precision: 10, scale: 2 }), // OPEN in B4
+  extra_km:             decimal('extra_km', { precision: 10, scale: 1 }).notNull().default('0'),
+  extra_km_tokens:      decimal('extra_km_tokens', { precision: 10, scale: 1 }).notNull().default('0'),
+  amount_aed:           decimal('amount_aed', { precision: 12, scale: 2 }).notNull().default('0'),
+  vat_aed:              decimal('vat_aed', { precision: 12, scale: 2 }).notNull().default('0'),
+  total_aed:            decimal('total_aed', { precision: 12, scale: 2 }).notNull().default('0'),
+  status:               text('status').notNull().default('draft'), // draft / sent / paid
+  sent_at:              timestamp('sent_at', { withTimezone: true }),
+  paid_at:              timestamp('paid_at', { withTimezone: true }),
+  created_at:           timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export type LedgerEntry    = typeof company_token_ledger.$inferSelect
+export type NewLedgerEntry = typeof company_token_ledger.$inferInsert
+export type Task           = typeof tasks.$inferSelect
+export type NewTask        = typeof tasks.$inferInsert
+export type Invoice        = typeof invoices.$inferSelect
