@@ -119,3 +119,21 @@ export function describe(u: BusinessUser | null): string {
   if (!u) return 'unknown number'
   return `${u.fullName} · ${u.gozyId} · ${u.company.name} · ${u.role} · ${u.status}`
 }
+
+// ── Gozy Business 1.4 — replies when Gozy can't serve the person yet (AK, 6 Dec 2026) ──
+export const NOT_SERVED = {
+  unknown:      "Hi 👋 This number isn't registered with Gozy. To start, scan your company's Gozy QR code, or ask your HR team.",
+  notActivated: (given: string) => `Hi${given ? ' ' + given : ''} 👋 Please activate Gozy first: scan the QR code in your activation email.`,
+  blocked:      'Your access is on hold. Please check with your company.',
+  paused:       'Gozy is paused for your company. Please check with your HR team.',
+}
+
+/** null = active user of an active company → normal flow. Otherwise the one reply to send. */
+export function notServedReply(u: BusinessUser | null): string | null {
+  if (!u) return NOT_SERVED.unknown
+  if (u.status === 'blocked') return NOT_SERVED.blocked
+  if (u.company.status !== 'active') return NOT_SERVED.paused
+  if (u.status === 'invited') return NOT_SERVED.notActivated(u.givenName)
+  if (u.status !== 'active') return NOT_SERVED.unknown
+  return null
+}
