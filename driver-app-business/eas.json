@@ -1,0 +1,7 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "local" },
+  "build": {
+    "preview": { "android": { "buildType": "apk" }, "distribution": "internal", "env": { "EXPO_PUBLIC_API_URL": "https://business-api-test.gozy.ai" } },
+    "production": { "env": { "EXPO_PUBLIC_API_URL": "https://business-api.gozy.ai" } }
+  }
+}

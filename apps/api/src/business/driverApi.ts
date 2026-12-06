@@ -70,6 +70,7 @@ function tripJson(r: any, stops: any[] = []) {
       const s = stops.find(x => Number(x.sequence) === i + 1)
       return { ...w, sequence: i + 1, arrivedAt: s?.stop_confirmed_at ?? null, departedAt: s?.departure_at ?? null }
     }),
+    arrivedAt: r.arrived_at ? new Date(r.arrived_at).toISOString() : null,
     tokensUsed: r.rides_deducted != null ? Number(r.rides_deducted) : null, km: r.km_actual != null ? Number(r.km_actual) : null,
   }
 }

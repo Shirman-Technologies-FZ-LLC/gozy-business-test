@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Gozy Business Driver",
+    "slug": "gozy-driver-business",
+    "scheme": "gozydriverbiz",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0E1F22",
+    "splash": { "image": "./assets/gozy-mark-rounded.png", "resizeMode": "contain", "backgroundColor": "#0E1F22" },
+    "android": {
+      "package": "ai.gozy.driver.business",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#1F7A82" },
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_LOCATION", "android.permission.CAMERA"
+      ]
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ai.gozy.driver.business",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Gozy uses your location to guide you to pickups and to show the car to the user.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Gozy uses your location during a trip, also when the app is in the background, so the user can follow the car.",
+        "NSCameraUsageDescription": "Gozy scans the QR code inside the car to start your shift.",
+        "UIBackgroundModes": ["location"],
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-camera", { "cameraPermission": "Gozy scans the QR code inside the car to start your shift." }],
+      ["expo-location", { "isAndroidBackgroundLocationEnabled": true, "isAndroidForegroundServiceEnabled": true,
+        "locationAlwaysAndWhenInUsePermission": "Gozy uses your location during a trip so the user can follow the car." }]
+    ],
+    "extra": { "apiUrl": "https://business-api-test.gozy.ai" }
+  }
+}
