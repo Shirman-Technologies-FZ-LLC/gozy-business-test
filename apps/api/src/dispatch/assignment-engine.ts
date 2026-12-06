@@ -88,6 +88,12 @@ function ttlForTrip(groupRef: string | null, stage: 'main' | 'backup'): number {
 // CLASH_MINUTES to this pickup. Strict < and > means exactly 60 min
 // apart is ALLOWED, so a customer's back-to-back rides stay together.
 
+/** Gozy Business: company trips are assigned by business/dispatch.ts, never by this engine. */
+async function isBusinessTrip(bookingId: string): Promise<boolean> {
+  try { return rowsOf(await db.execute(sql`select 1 from bookings where id = ${bookingId}::uuid and company_id is not null`)).length > 0 }
+  catch { return false }
+}
+
 export async function isAvailable(
   driverId: string,
   pickupIso: string,
@@ -287,6 +293,7 @@ export async function seekReplacement(
   ttlMinutes?: number,
   defer?: string[],
 ): Promise<void> {
+  if (await isBusinessTrip(bookingId)) return    // Gozy Business: business/dispatch.ts assigns company trips
   const b = rowsOf(await db.execute(sql`
     select b.id, b.status, b.scheduled_for, b.booking_ref, b.driver_id, b.group_ref,
            coalesce(b.declined_by, '{}'::uuid[]) as declined_by,
@@ -396,6 +403,7 @@ export async function releaseAndCascade(
 
 export async function startAdhocOffer(bookingId: string): Promise<void> {
   if (switchedOff('ASSIGNMENT_ADHOC')) return   // Build 28: default on
+  if (await isBusinessTrip(bookingId)) return    // Gozy Business: business/dispatch.ts assigns company trips
   if (!pushConfigured()) {
     console.warn('[Assignment] ad-hoc offer skipped — push not configured')
     return
@@ -776,6 +784,7 @@ async function pickUpReleasedTrips(): Promise<void> {
     select b.id from bookings b
      where b.awaiting_driver_since is not null
        and b.driver_id is null
+       and b.company_id is null                        -- Gozy Business trips: business/dispatch.ts
        and b.status not in ('assigned','confirmed','completed','cancelled','reset')
        and b.scheduled_for > now()
        and not exists (
@@ -808,6 +817,7 @@ async function pickUpNewAdhocTrips(): Promise<void> {
      where b.booking_type is null                    -- on-demand only
        and b.group_ref is null
        and b.driver_id is null
+       and b.company_id is null                        -- Gozy Business trips: business/dispatch.ts
        and b.status = 'scheduled'
        and b.scheduled_for > now()
        and b.awaiting_driver_since is null           -- never offered
@@ -882,6 +892,7 @@ export async function runAssignmentSweep(): Promise<void> {
       select id from bookings
        where awaiting_driver_since is not null
          and driver_id is null
+         and company_id is null
          and ops_alerted_at is null
          and status not in ('assigned','confirmed','completed','cancelled','reset')
          and scheduled_for <= now()
@@ -955,6 +966,7 @@ export async function runUnscheduledDigest(): Promise<void> {
     select booking_ref, scheduled_for
       from bookings
      where driver_id is null
+       and company_id is null
        and (booking_type is null or booking_type = 'routine')
        and status not in ('cancelled','completed','reset')
        and scheduled_for > now()

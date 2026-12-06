@@ -75,4 +75,5 @@ jobs:
           task-definition: ${{ steps.td.outputs.task-definition }}
           service: ${{ steps.pick.outputs.svc }}
           cluster: gozy-prod
-          wait-for-service-stability: false
+          wait-for-service-stability: true        # deploy shows red if the new server does not start
+          wait-for-minutes: 10
