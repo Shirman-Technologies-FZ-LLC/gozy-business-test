@@ -12,7 +12,30 @@ env:
   ECS_CLUSTER: gozy-prod
   ECR_REPO: gozy-business-api
 jobs:
+  # ── Safety gates (Gozy Business): code check, rule tests, database test, journey tests. Deploy only if all pass. ──
+  gates:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: pw }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.33.4 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Gate 1 — code check
+        run: sh apps/api/scripts/gate-typecheck.sh
+      - name: Gates 2-4 — rule tests, database test, journey tests
+        working-directory: apps/api
+        env: { TEST_PG_ADMIN: 'postgres://postgres:pw@localhost:5432/postgres' }
+        run: npx vitest run
   deploy:
+    needs: gates
     runs-on: ubuntu-latest
     steps:
       - name: Pick server by repo
