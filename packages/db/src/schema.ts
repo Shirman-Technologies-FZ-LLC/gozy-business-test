@@ -118,6 +118,19 @@ export const bookings = pgTable('bookings', {
   green_card_at:     timestamp('green_card_at', { withTimezone: true }),
   group_ref:         text('group_ref'),   // schedule/routine group this ride came from (column already in use by dispatch SQL)
   driver_updated_at: timestamp('driver_updated_at', { withTimezone: true }),
+  // ── Gozy Business (Task 1.5, sql/business/05_trip_fields.sql) ──
+  // DB: subscriber_id is now optional (Business trips have company + person instead);
+  // kept .notNull() here until the B2C code paths are made Business-aware (task 2.1).
+  company_id:            uuid('company_id').references(() => companies.id),
+  person_id:             uuid('person_id').references(() => people.id),      // who travels
+  booked_by:             uuid('booked_by').references(() => people.id),      // who booked
+  task_id:               uuid('task_id').references(() => tasks.id),         // empty = own trip
+  team_ref:              text('team_ref'),                                   // same for all cars of 1 team trip
+  is_come:               boolean('is_come').notNull().default(false),        // "come" trip, destination later
+  vehicle_type:          text('vehicle_type'),                               // team / executive (asked)
+  vehicle_id:            uuid('vehicle_id').references(() => vehicles.id),   // car used
+  outside_access:        boolean('outside_access').notNull().default(false),
+  outside_access_reason: text('outside_access_reason'),
 })
 
 // ── 5. STOPS ─────────────────────────────────────────────────
@@ -166,6 +179,11 @@ export const recurring_bookings = pgTable('recurring_bookings', {
   pickup_time:     time('pickup_time'),
   rides_declared:  decimal('rides_declared', { precision: 5, scale: 1 }),
   km_estimated:    integer('km_estimated'),
+  // ── Gozy Business (Task 1.5) ── DB: subscriber_id now optional (see bookings note)
+  company_id:      uuid('company_id').references(() => companies.id),
+  person_id:       uuid('person_id').references(() => people.id),
+  booked_by:       uuid('booked_by').references(() => people.id),
+  vehicle_type:    text('vehicle_type'),                               // team / executive
 })
 
 // ── 8. RIDE_RESETS ───────────────────────────────────────────
