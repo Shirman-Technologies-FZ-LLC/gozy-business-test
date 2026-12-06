@@ -11,6 +11,8 @@ import { AIAdapter } from './types'
 import { ClaudeAdapter } from './claude'
 import { OpenAIAdapter } from './openai'
 import { dropBranchList } from '../addressCheck'
+import { findBusinessUser, describe } from '../business/whoIsWriting'
+import { trace } from '../trace'
 
 let adapter: AIAdapter | null = null
 
@@ -34,5 +36,14 @@ export async function handleMessage(phone: string, text: string, image?: { base6
   // #7 (fix 2, AK 13 Oct 2026): no "Which X?" WhatsApp list any more — the AI asks
   // in its own reply with Google's real branches. Any list left in memory is dropped.
   dropBranchList(phone)
+  // Gozy Business 1.1 (6 Dec 2026): recognise who is writing (number → user, company, role, access).
+  // Recorded only — nothing new is sent to the person yet.
+  const who = await findBusinessUser(phone)
+  trace.event({
+    stage: 'net', name: who ? 'business_user' : 'business_unknown',
+    payload: who ? { user: who.gozyId, name: who.fullName, company: who.company.accountId, company_name: who.company.name,
+                     role: who.role, status: who.status, access: who.access } : null,
+  })
+  console.log(`[business] who is writing: ${describe(who)}`)
   return getAdapter().handleMessage(phone, text, image, document)
 }
