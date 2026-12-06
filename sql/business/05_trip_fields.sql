@@ -7,8 +7,8 @@ begin;
 
 -- ── 1. bookings (1 car, 1 trip) ──
 alter table public.bookings add column if not exists company_id            uuid references public.companies(id);
-alter table public.bookings add column if not exists person_id             uuid references public.people(id);   -- who travels
-alter table public.bookings add column if not exists booked_by             uuid references public.people(id);   -- who booked
+alter table public.bookings add column if not exists user_id             uuid references public.users(id);   -- who travels
+alter table public.bookings add column if not exists booked_by_user_id             uuid references public.users(id);   -- who booked
 alter table public.bookings add column if not exists task_id               uuid references public.tasks(id);    -- empty = own trip
 alter table public.bookings add column if not exists team_ref              text;                                -- same for all cars of 1 team trip
 alter table public.bookings add column if not exists is_come               boolean not null default false;      -- "come" trip, destination later
@@ -27,19 +27,19 @@ do $$ begin
   end if;
   if not exists (select 1 from pg_constraint where conname = 'bookings_owner_check') then
     alter table public.bookings add constraint bookings_owner_check
-      check (subscriber_id is not null or (company_id is not null and person_id is not null));
+      check (subscriber_id is not null or (company_id is not null and user_id is not null));
   end if;
 end $$;
 
 create index if not exists bookings_company on public.bookings (company_id, scheduled_for) where company_id is not null;
-create index if not exists bookings_person  on public.bookings (person_id) where person_id is not null;
+create index if not exists bookings_user  on public.bookings (user_id) where user_id is not null;
 create index if not exists bookings_task    on public.bookings (task_id) where task_id is not null;
 create index if not exists bookings_team    on public.bookings (team_ref) where team_ref is not null;
 
 -- ── 2. recurring_bookings (routines) ──
 alter table public.recurring_bookings add column if not exists company_id   uuid references public.companies(id);
-alter table public.recurring_bookings add column if not exists person_id    uuid references public.people(id);
-alter table public.recurring_bookings add column if not exists booked_by    uuid references public.people(id);
+alter table public.recurring_bookings add column if not exists user_id    uuid references public.users(id);
+alter table public.recurring_bookings add column if not exists booked_by_user_id    uuid references public.users(id);
 alter table public.recurring_bookings add column if not exists vehicle_type text;
 alter table public.recurring_bookings alter column subscriber_id drop not null;
 
@@ -50,7 +50,7 @@ do $$ begin
   end if;
   if not exists (select 1 from pg_constraint where conname = 'recurring_owner_check') then
     alter table public.recurring_bookings add constraint recurring_owner_check
-      check (subscriber_id is not null or (company_id is not null and person_id is not null));
+      check (subscriber_id is not null or (company_id is not null and user_id is not null));
   end if;
 end $$;
 
@@ -64,9 +64,9 @@ commit;
 select table_name, column_name, data_type, is_nullable
 from information_schema.columns
 where table_schema = 'public'
-  and ((table_name = 'bookings' and column_name in ('company_id','person_id','booked_by','task_id','team_ref',
+  and ((table_name = 'bookings' and column_name in ('company_id','user_id','booked_by_user_id','task_id','team_ref',
         'is_come','vehicle_type','vehicle_id','outside_access','outside_access_reason','subscriber_id'))
-    or (table_name = 'recurring_bookings' and column_name in ('company_id','person_id','booked_by','vehicle_type','subscriber_id')))
+    or (table_name = 'recurring_bookings' and column_name in ('company_id','user_id','booked_by_user_id','vehicle_type','subscriber_id')))
 union all
 select 'bookings', 'booking_ref (rule)', coalesce(column_default, 'set by trigger'), is_nullable
 from information_schema.columns

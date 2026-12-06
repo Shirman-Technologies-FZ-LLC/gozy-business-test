@@ -122,8 +122,8 @@ export const bookings = pgTable('bookings', {
   // DB: subscriber_id is now optional (Business trips have company + person instead);
   // kept .notNull() here until the B2C code paths are made Business-aware (task 2.1).
   company_id:            uuid('company_id').references(() => companies.id),
-  person_id:             uuid('person_id').references(() => people.id),      // who travels
-  booked_by:             uuid('booked_by').references(() => people.id),      // who booked
+  user_id:               uuid('user_id').references(() => users.id),        // who travels
+  booked_by_user_id:     uuid('booked_by_user_id').references(() => users.id), // who booked, if someone else
   task_id:               uuid('task_id').references(() => tasks.id),         // empty = own trip
   team_ref:              text('team_ref'),                                   // same for all cars of 1 team trip
   is_come:               boolean('is_come').notNull().default(false),        // "come" trip, destination later
@@ -181,8 +181,8 @@ export const recurring_bookings = pgTable('recurring_bookings', {
   km_estimated:    integer('km_estimated'),
   // ── Gozy Business (Task 1.5) ── DB: subscriber_id now optional (see bookings note)
   company_id:      uuid('company_id').references(() => companies.id),
-  person_id:       uuid('person_id').references(() => people.id),
-  booked_by:       uuid('booked_by').references(() => people.id),
+  user_id:         uuid('user_id').references(() => users.id),
+  booked_by_user_id: uuid('booked_by_user_id').references(() => users.id),
   vehicle_type:    text('vehicle_type'),                               // team / executive
 })
 
@@ -705,10 +705,10 @@ export type NewCompanyPackage = typeof company_packages.$inferInsert
 export type CompanyPlace      = typeof company_places.$inferSelect
 export type NewCompanyPlace   = typeof company_places.$inferInsert
 
-// Task 1.2 (4 Dec 2026) — SQL: sql/business/02_people.sql
+// Task 1.2 (4 Dec 2026) — SQL: sql/business/02_users.sql (+ 06_rename_users.sql)
 
-// ── B4. people ── everyone in a company. gozy_id = company account_id + 4 random digits (DB sets)
-export const people = pgTable('people', {
+// ── B4. users ── everyone in a company (people → users, 6 Dec). gozy_id = company account_id + 4 random digits (DB sets)
+export const users = pgTable('users', {
   id:             uuid('id').primaryKey().defaultRandom(),
   gozy_id:        text('gozy_id').unique(),                    // DC482-3170
   company_id:     uuid('company_id').notNull().references(() => companies.id),
@@ -724,7 +724,7 @@ export const people = pgTable('people', {
   base_office_id: uuid('base_office_id').references(() => company_places.id),
   status:         text('status').notNull().default('invited'), // invited / active / blocked / archived
   invited_via:    text('invited_via'),                         // list / qr / trip
-  invited_by:     uuid('invited_by').references((): AnyPgColumn => people.id),
+  invited_by_user_id:     uuid('invited_by_user_id').references((): AnyPgColumn => users.id),
   activated_at:   timestamp('activated_at', { withTimezone: true }),
   created_at:     timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updated_at:     timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -732,7 +732,7 @@ export const people = pgTable('people', {
 
 // ── B5. access_profiles ── what the Admin allows, 1 per person (DB creates default on new person)
 export const access_profiles = pgTable('access_profiles', {
-  person_id:       uuid('person_id').primaryKey().references(() => people.id),
+  user_id:       uuid('user_id').primaryKey().references(() => users.id),
   work_trips:      boolean('work_trips').notNull().default(true),
   personal_trips:  boolean('personal_trips').notNull().default(false),
   days:            integer('days').array().notNull().default(sql`'{1,2,3,4,5,6,7}'`),        // 1 = Mon … 7 = Sun
@@ -746,26 +746,26 @@ export const access_profiles = pgTable('access_profiles', {
   routines:        boolean('routines').notNull().default(true),
   can_approve:     boolean('can_approve').notNull().default(false),   // approval on hold
   updated_at:      timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  updated_by:      uuid('updated_by').references(() => people.id),
+  updated_by_user_id:      uuid('updated_by_user_id').references(() => users.id),
 })
 
 // ── B6. guest_grants ── tokens given to a guest (empty token_limit = unlimited)
 export const guest_grants = pgTable('guest_grants', {
   id:          uuid('id').primaryKey().defaultRandom(),
-  person_id:   uuid('person_id').notNull().references(() => people.id),
+  user_id:   uuid('user_id').notNull().references(() => users.id),
   company_id:  uuid('company_id').notNull().references(() => companies.id),
   token_limit: decimal('token_limit', { precision: 10, scale: 1 }),
   valid_from:  date('valid_from').notNull().defaultNow(),
   valid_to:    date('valid_to'),
-  granted_by:  uuid('granted_by').references(() => people.id),
+  granted_by_user_id:  uuid('granted_by_user_id').references(() => users.id),
   status:      text('status').notNull().default('active'),     // active / ended
   created_at:  timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
-// ── B7. person_places ── private places, only that person sees them
-export const person_places = pgTable('person_places', {
+// ── B7. user_places ── private places, only that user sees them
+export const user_places = pgTable('user_places', {
   id:            uuid('id').primaryKey().defaultRandom(),
-  person_id:     uuid('person_id').notNull().references(() => people.id),
+  user_id:     uuid('user_id').notNull().references(() => users.id),
   label:         text('label').notNull(),
   address_text:  text('address_text').notNull(),
   lat:           decimal('lat', { precision: 10, scale: 7 }),
@@ -778,13 +778,13 @@ export const person_places = pgTable('person_places', {
   created_at:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
-export type Person          = typeof people.$inferSelect
-export type NewPerson       = typeof people.$inferInsert
+export type User            = typeof users.$inferSelect
+export type NewUser         = typeof users.$inferInsert
 export type AccessProfile   = typeof access_profiles.$inferSelect
 export type GuestGrant      = typeof guest_grants.$inferSelect
 export type NewGuestGrant   = typeof guest_grants.$inferInsert
-export type PersonPlace     = typeof person_places.$inferSelect
-export type NewPersonPlace  = typeof person_places.$inferInsert
+export type UserPlace       = typeof user_places.$inferSelect
+export type NewUserPlace    = typeof user_places.$inferInsert
 
 // Task 1.3 (6 Dec 2026) — SQL: sql/business/03_fleet.sql
 // Codes in order (DB sets): hub DH01 · site DS01 · office DC482-O01 (on company_places)
@@ -858,7 +858,7 @@ export type DriverVehicleAssignment  = typeof driver_vehicle_assignments.$inferS
 export const company_token_ledger = pgTable('company_token_ledger', {
   id:         uuid('id').primaryKey().defaultRandom(),
   company_id: uuid('company_id').notNull().references(() => companies.id),
-  person_id:  uuid('person_id').references(() => people.id),
+  user_id:  uuid('user_id').references(() => users.id),
   booking_id: uuid('booking_id').references(() => bookings.id),
   month:      date('month').notNull().default(sql`date_trunc('month', now() at time zone 'Asia/Dubai')::date`), // DB default: first day of month (Dubai)
   reason:     text('reason').notNull(),
@@ -875,7 +875,7 @@ export const tasks = pgTable('tasks', {
   id:           uuid('id').primaryKey().defaultRandom(),
   code:         text('code').unique(),
   company_id:   uuid('company_id').notNull().references(() => companies.id),
-  requested_by: uuid('requested_by').references(() => people.id),
+  requested_by_user_id: uuid('requested_by_user_id').references(() => users.id),
   channel:      text('channel').notNull(),                      // whatsapp / email / portal
   title:        text('title').notNull(),
   status:       text('status').notNull().default('communication'),

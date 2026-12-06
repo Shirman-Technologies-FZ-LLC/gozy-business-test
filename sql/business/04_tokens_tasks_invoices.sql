@@ -8,7 +8,7 @@ begin;
 create table if not exists public.company_token_ledger (
   id          uuid primary key default gen_random_uuid(),
   company_id  uuid not null references public.companies(id),
-  person_id   uuid references public.people(id),           -- who travelled
+  user_id   uuid references public.users(id),           -- who travelled
   booking_id  uuid references public.bookings(id),         -- the trip
   month       date not null default date_trunc('month', now() at time zone 'Asia/Dubai')::date,
   reason      text not null check (reason in (
@@ -36,7 +36,7 @@ create table if not exists public.tasks (
   id            uuid primary key default gen_random_uuid(),
   code          text unique,                                -- T-48213 (auto, random)
   company_id    uuid not null references public.companies(id),
-  requested_by  uuid references public.people(id),
+  requested_by_user_id  uuid references public.users(id),
   channel       text not null check (channel in ('whatsapp','email','portal')),
   title         text not null,
   status        text not null default 'communication' check (status in (
@@ -131,12 +131,12 @@ commit;
 -- 1 task moved to confirmed, 1 draft invoice for this month.
 do $$ declare c uuid; n uuid; t uuid; m date := date_trunc('month', now() at time zone 'Asia/Dubai')::date; begin
   select id into c from public.companies where join_code = 'TEST-TELCO';
-  select id into n from public.people where whatsapp = '+971500000002';
+  select id into n from public.users where whatsapp = '+971500000002';
   if exists (select 1 from public.company_token_ledger where company_id = c and note like 'TEST%') then return; end if;
-  insert into public.company_token_ledger (company_id, person_id, reason, tokens, km, note) values
+  insert into public.company_token_ledger (company_id, user_id, reason, tokens, km, note) values
     (c, n, 'airport', 2, 32, 'TEST airport pickup DXB T3'),
     (c, n, 'trip',    1, 14, 'TEST HQ → client office');
-  insert into public.tasks (company_id, requested_by, channel, title)
+  insert into public.tasks (company_id, requested_by_user_id, channel, title)
     values (c, n, 'whatsapp', 'TEST airport pickup Mon 9 AM') returning id into t;
   update public.tasks set status = 'confirmed' where id = t;
   insert into public.invoices (company_id, month, base_tokens, used_tokens)
