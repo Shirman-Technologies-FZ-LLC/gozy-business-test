@@ -98,6 +98,7 @@ commit;
 -- ── TEST ── Sara (Admin of the test company) gets a test login; a 2nd test company is added.
 -- Then we act as Sara's login. Expect: companies 1 · users 3 · other company users 0 ·
 -- private places 0 · hubs 0. Nothing is saved by the "act as" part (rolled back).
+begin;
 do $$ declare other uuid; begin
   update public.users set login_id = '00000000-0000-0000-0000-00000000a001'
    where whatsapp = '+971500000001' and login_id is null;
@@ -107,9 +108,11 @@ do $$ declare other uuid; begin
       values (other, 'admin', 'Omar', 'Other (TEST)', 'male', '+971500000009', 'active');
   end if;
 end $$;
+commit;
 
 begin;
 set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000a001', true);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000a001","role":"authenticated"}', true);
 select
   (select count(*) from public.companies)                                        as companies_seen,
