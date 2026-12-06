@@ -31,7 +31,7 @@ export const TOKEN_RULE_LINE = '1 ride = 1 token, each stop on the way = 0.5 tok
 const BANNER_H = 250;
 
 // Simple geometric icons in the brand colour (the card engine has no emoji font).
-function lineIcon(kind: string, cx: number, cy: number, color: string): string {
+export function lineIcon(kind: string, cx: number, cy: number, color: string): string {
   switch (kind) {
     case 'id':
       return `<rect x="${cx - 24}" y="${cy - 16}" width="48" height="32" rx="6" fill="none" stroke="${color}" stroke-width="5"/>`

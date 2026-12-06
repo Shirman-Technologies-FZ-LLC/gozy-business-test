@@ -81,8 +81,8 @@ export async function findBusinessUser(phone: string): Promise<BusinessUser | nu
     return {
       userId:       String(x.id),
       gozyId:       String(x.gozy_id),
-      givenName:    String(x.given_name),
-      fullName:     String(x.full_name ?? x.given_name),
+      givenName:    String(x.given_name ?? ''),
+      fullName:     String(x.full_name || x.given_name || ''),
       role:         x.role,
       status:       x.status,
       workEmail:    x.work_email ?? null,

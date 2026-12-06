@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.96.0",
+    "@aws-sdk/client-sesv2": "^3.1185.0",
     "@gozy/db": "workspace:*",
     "@hono/node-server": "^1.12.0",
     "@resvg/resvg-js": "^2.6.2",

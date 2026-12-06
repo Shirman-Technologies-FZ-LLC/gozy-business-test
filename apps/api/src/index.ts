@@ -31,7 +31,8 @@ import { extractOnboardingButton, handleOnboardingButton } from './onboarding'  
 import { extractCommuteTap, handleCommuteTap } from './commute/buttons'           // B2: commute setup taps (Set my commute / Later / Confirm / Edit / lists)
 import { registerCommuteJobs } from './commute/jobs'                              // B2: green card again for a new main driver + 6 PM start reminder (COMMUTE_JOBS=off disables) · B3: weekly cycle + check-in cards
 import { extractCheckinTap, handleCheckinTap } from './commute/checkin'          // B3: ✅ Check in / ❌ Cancel on the commute ride card
-import { registerWebRoutes, isWebActivation, handleWebActivation, maskCode } from './web'   // website checkout — inert unless WEB_CHECKOUT=on
+import { registerWebRoutes, isWebActivation, handleWebActivation, maskCode } from './web'
+import { isBusinessActivation, handleBusinessActivation } from './business/activation'   // Gozy Business 1.3   // website checkout — inert unless WEB_CHECKOUT=on
 import { trace } from './trace'   // request-id tracing → system_events (Build 1b)
 import { recordInbound } from './window'   // WhatsApp 24-hour window clock
 import { deliverPendingFollowup } from './followup'   // Build 5 — full message after a template
@@ -244,6 +245,15 @@ app.post('/api/whatsapp/inbound', async (c) => {
       location:    message.location ? { lat: message.location.latitude, lng: message.location.longitude, name: message.location.name } : undefined,
       media:       message.image?.id ?? message.audio?.id ?? message.document?.id,
     } })
+
+    // ── Gozy Business 1.3: activation ("Hi Gozy, activate · DC950" + the steps after it) ──
+    // Text or button replies only; everything else flows exactly as before.
+    if ((msgType === 'text' || msgType === 'interactive') && await isBusinessActivation(from, message)) {
+      if (isDuplicate(msgId)) { trace.event({ stage: 'inbound', name: 'duplicate', ok: false }); return c.json({ status: 'duplicate' }, 200) }
+      markProcessed(msgId)
+      processInBackground(from, async () => { await handleBusinessActivation(from, message) })
+      return c.json({ status: 'ok_business_activation', message_id: msgId }, 200)
+    }
 
   // ── B2: commute setup taps (cm_…) ──
     const commuteTap = extractCommuteTap(message)
