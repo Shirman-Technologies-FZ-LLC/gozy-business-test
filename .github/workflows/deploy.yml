@@ -76,4 +76,12 @@ jobs:
           service: ${{ steps.pick.outputs.svc }}
           cluster: gozy-prod
           wait-for-service-stability: true        # deploy shows red if the new server does not start
-          wait-for-minutes: 10
+          wait-for-minutes: 15
+      - name: Server start report (ECS events + why a task stopped)
+        if: always()
+        run: |
+          aws ecs describe-services --cluster gozy-prod --services ${{ steps.pick.outputs.svc }} --region $AWS_REGION \
+            --query 'services[0].{running:runningCount,desired:desiredCount,deployments:deployments[].{status:status,rollout:rolloutState,running:runningCount,failed:failedTasks},events:events[:8].message}' --output json || true
+          for t in $(aws ecs list-tasks --cluster gozy-prod --service-name ${{ steps.pick.outputs.svc }} --desired-status STOPPED --region $AWS_REGION --query 'taskArns[:3]' --output text); do
+            aws ecs describe-tasks --cluster gozy-prod --tasks $t --region $AWS_REGION --query 'tasks[0].{stopped:stoppedAt,reason:stoppedReason,exit:containers[0].exitCode,why:containers[0].reason}' --output json || true
+          done
