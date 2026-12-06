@@ -325,3 +325,33 @@ describe('"come" — a car comes, destination later (B3)', () => {
     } finally { await pg`update access_profiles set days = '{1,2,3,4,5,6,7}' where user_id = (select id from users where whatsapp = '+971500000014')` }
   })
 })
+
+describe('team trip and many cars (B3.11 / B3.12)', () => {
+  const LAYLA = '971500000010'
+  it('team trip with Ravi and Maria: one car, everyone gets the messages', async () => {
+    await say(LAYLA, 'team trip with Ravi and Maria from the office to Dubai Mall in 95 min')
+    const card = await last(LAYLA)
+    expect(card.text).toMatch(/👥 Layla Haddad, Ravi Kumar, Maria Santos/); expect(card.text).toMatch(/🚘 Team car/)
+    await tap(LAYLA, 'bk_confirm')
+    const done = (await last(LAYLA)).text
+    expect(done).toMatch(/^✅ Team trip booked · task T-\d{5}/)
+    const ref = refIn(done)
+    const b = await tripOf(ref)
+    expect((await pg`select count(*)::int as n from business_trip_people where booking_id = ${b.id}`)[0].n).toBe(3)
+    expect((await texts(RAVI)).some(x => x.startsWith(`👋 Layla Haddad added you to a team trip · *${ref}*`))).toBe(true)
+    expect((await texts(MARIA)).some(x => x.startsWith(`👋 Layla Haddad added you to a team trip · *${ref}*`))).toBe(true)
+  })
+  it('3 cars at once: 3 trips, one task, same team code; a user without "many cars" cannot', async () => {
+    await say(LAYLA, '3 cars from the office to Dubai Mall in 100 min')
+    expect((await last(LAYLA)).text).toMatch(/🚘 3 × Team car/)
+    await tap(LAYLA, 'bk_confirm')
+    const done = (await last(LAYLA)).text
+    const refs = [...done.matchAll(/\*(A\d{4,5})\*/g)].map(m => m[1])
+    expect(refs.length).toBe(3)
+    const rows = await pg`select task_id, team_ref from bookings where booking_ref in ${pg(refs)}`
+    expect(new Set(rows.map(r => r.task_id)).size).toBe(1); expect(new Set(rows.map(r => r.team_ref)).size).toBe(1)
+    await say(MARIA, '2 cars from the office to Dubai Mall in 100 min')
+    expect((await last(MARIA)).text).toBe('Booking several cars at once is not switched on for you. Please ask your Admin.')
+    await say(MARIA, 'no')
+  })
+})

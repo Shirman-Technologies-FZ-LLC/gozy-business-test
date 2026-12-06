@@ -38,7 +38,8 @@ async function riderPhones(bookingId: string): Promise<string[]> {
     select u.whatsapp as rider, bb.whatsapp as booker from bookings b
       left join users u on u.id = b.user_id left join users bb on bb.id = b.booked_by_user_id where b.id = ${bookingId}::uuid`))[0]
   if (!r) return []
-  return [...new Set([r.rider, r.booker].filter(Boolean).map((p: string) => p.replace(/\D/g, '')))]
+  const team = rowsOf(await db.execute(sql`select u.whatsapp from business_trip_people p join users u on u.id = p.user_id where p.booking_id = ${bookingId}::uuid`))
+  return [...new Set([r.rider, r.booker, ...team.map(t => t.whatsapp)].filter(Boolean).map((p: string) => p.replace(/\D/g, '')))]
 }
 
 async function tell(bookingId: string, kind: string, text: string): Promise<void> {

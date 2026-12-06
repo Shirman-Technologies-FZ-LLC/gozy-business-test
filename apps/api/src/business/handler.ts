@@ -33,6 +33,8 @@ interface DraftData extends TripDraft {
   forName?: string | null
   editing?: { id: string; ref: string } | null   // changing a booked trip
   routineDays?: number[] | null      // building a routine
+  people?: Array<{ id: string; name: string }> | null   // team trip: colleagues in the same car(s)
+  cars?: number | null               // many cars at once
 }
 type Step = 'collect' | 'confirm' | 'cancel_confirm'
 interface Draft { data: DraftData; step: Step }
@@ -195,6 +197,22 @@ async function applyBooking(phone: string, u: BusinessUser, d: Draft, r: Reading
     if (f.user.status !== 'active') return reply(phone, d, BT.personNotActive(f.user.fullName))
     if (f.user.id !== u.userId) { d.data.forUserId = f.user.id; d.data.forName = f.user.fullName }
   }
+  if (r.people?.length && !d.data.editing) {
+    if (!u.access?.bookForOthers) return reply(phone, d, BT.onlyYourself)
+    const team: Array<{ id: string; name: string }> = []
+    for (const name of r.people) {
+      const f = await findColleague(u.company.id, name)
+      if (f.kind === 'none') return reply(phone, d, BT.noPerson(name))
+      if (f.kind === 'many') return reply(phone, d, BT.whichPerson(name, f.names))
+      if (f.user.status !== 'active') return reply(phone, d, BT.personNotActive(f.user.fullName))
+      if (f.user.id !== u.userId && !team.some(t => t.id === f.user.id)) team.push({ id: f.user.id, name: f.user.fullName })
+    }
+    d.data.people = team
+  }
+  if (r.cars && r.cars > 1 && !d.data.editing) {
+    if (!u.access?.manyCars) return reply(phone, d, BT.manyCarsNotAllowed)
+    d.data.cars = Math.min(20, r.cars)
+  }
   if (r.routine_days?.length && !d.data.editing) {
     if (u.access && !u.access.routines) return reply(phone, d, BT.noRoutineAccess)
     d.data.routineDays = [...new Set(r.routine_days.filter(x => x >= 1 && x <= 7))].sort()
@@ -230,10 +248,13 @@ async function next(phone: string, u: BusinessUser, d: Draft) {
       car: vehicle === 'executive' ? 'Executive car' : 'Team car', forName: x.forName }),
       [{ id: BTN.confirm, title: 'Confirm' }, { id: BTN.change, title: 'Change' }, { id: BTN.drop, title: 'Cancel' }])
   }
-  const card = BT.confirmCard({
+  const carName = vehicle === 'executive' ? 'Executive car' : 'Team car'
+  const nCars = carsNeeded(x)
+  let card = BT.confirmCard({
     when: x.when === 'now' ? 'Now' : whenLabel(at), from: x.pickup.label, to: x.dropoff.label, stops: (x.stops ?? []).map(s => s.label),
-    car: vehicle === 'executive' ? 'Executive car' : 'Team car', note: x.note, flight: x.flightNo, forName: x.forName, change: x.editing?.ref ?? null,
+    car: nCars > 1 ? `${nCars} × ${carName}` : carName, note: x.note, flight: x.flightNo, forName: x.forName, change: x.editing?.ref ?? null,
   })
+  if (x.people?.length) card += `\n${BT.teamLine([u.fullName, ...x.people.map(p => p.name)])}`
   return buttons(phone, d, card, [{ id: BTN.confirm, title: 'Confirm' }, { id: BTN.change, title: 'Change' }, { id: BTN.drop, title: 'Cancel' }])
 }
 
@@ -329,6 +350,7 @@ async function book(phone: string, u: BusinessUser, d: Draft) {
     await ensureTripMessages(x.editing.id)
     return
   }
+  if (carsNeeded(x) > 1 || x.people?.length) return bookGroup(phone, u, d, vehicle, q)
   const riderId = x.forUserId ?? u.userId
   const trip = await createTrip({ companyId: u.company.id, userId: riderId, bookedByUserId: u.userId, draft: x, vehicleType: vehicle, quote: q,
                                   taskTitle: x.forUserId ? `Trip for ${x.forName}` : null })
@@ -345,6 +367,44 @@ async function book(phone: string, u: BusinessUser, d: Draft) {
     await reply(phone, d, car ? BT.booked(trip.ref, label) : BT.bookedNoDriverYet(trip.ref, label))
   }
   await ensureTripMessages(trip.bookingId)            // driver card right away when a car was found
+}
+
+// ── team trip / many cars (B3: max 4 people per car; 1 token per car) ──
+function carsNeeded(x: DraftData): number {
+  const people = 1 + (x.people?.length ?? 0)
+  return Math.max(x.cars ?? 1, Math.ceil(people / 4))
+}
+async function bookGroup(phone: string, u: BusinessUser, d: Draft, vehicle: 'team' | 'executive', q: Awaited<ReturnType<typeof quote>>) {
+  const x = d.data
+  const n = carsNeeded(x)
+  const riders = [{ id: x.forUserId ?? u.userId, name: x.forName ?? u.fullName }, ...(x.people ?? [])]
+  const per = Math.ceil(riders.length / n)
+  const title = x.people?.length ? `Team trip · ${riders.length} people` : `${n} cars`
+  const refs: string[] = []; const ids: string[] = []
+  let taskId: string | null = null
+  for (let i = 0; i < n; i++) {
+    const group = riders.slice(i * per, (i + 1) * per)
+    const lead = group[0] ?? riders[0]
+    const trip = await createTrip({ companyId: u.company.id, userId: lead.id, bookedByUserId: u.userId, draft: x, vehicleType: vehicle, quote: q,
+                                    taskTitle: i === 0 ? title : null })
+    if (i === 0) taskId = rowsOf(await db.execute(sql`select task_id from bookings where id = ${trip.bookingId}::uuid`))[0]?.task_id ?? null
+    else if (taskId) await db.execute(sql`update bookings set task_id = ${taskId}::uuid where id = ${trip.bookingId}::uuid`)
+    for (const p of group) await db.execute(sql`insert into business_trip_people (booking_id, user_id) values (${trip.bookingId}::uuid, ${p.id}::uuid) on conflict do nothing`)
+    refs.push(trip.ref); ids.push(trip.bookingId)
+  }
+  if (n > 1) await db.execute(sql`update bookings set team_ref = ${refs[0]} where id = any(${'{' + ids.join(',') + '}'}::uuid[])`)
+  const task = taskId ? String(rowsOf(await db.execute(sql`select code from tasks where id = ${taskId}::uuid`))[0]?.code ?? '') : null
+  const label = x.when === 'now' ? 'Pickup now' : whenLabel(pickupInstant(x.when)!)
+  const from = x.pickup!.label, to = x.dropoff!.label
+  Object.assign(d, clearTrip(d))
+  for (const id of ids) if (pickupInstant(x.when)!.getTime() - Date.now() <= ASSIGN_AHEAD_MIN * 60_000) await assignTrip(id)
+  await reply(phone, d, BT.bookedMany(refs, label, task))
+  for (let i = 0; i < ids.length; i++) {
+    const others = rowsOf(await db.execute(sql`select u.whatsapp from business_trip_people p join users u on u.id = p.user_id
+      where p.booking_id = ${ids[i]}::uuid and u.id <> ${u.userId}::uuid and u.whatsapp is not null`))
+    for (const o of others) await sendText(String(o.whatsapp).replace(/\D/g, ''), BT.teamForYou(u.fullName, refs[i], label, from, to))
+    await ensureTripMessages(ids[i])
+  }
 }
 
 // ── cancel ───────────────────────────────────────────────────

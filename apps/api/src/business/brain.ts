@@ -33,6 +33,10 @@ export interface Reading {
   routine_code?: string | null
   /** "send me a car" / "come pick me up" — destination not given yet */
   come?: boolean | null
+  /** team trip: colleagues travelling together ("me, Ravi and Maria") — names as written, without "me" */
+  people?: string[] | null
+  /** many cars at once ("3 cars") */
+  cars?: number | null
   reply?: string | null
 }
 
@@ -64,6 +68,8 @@ const TOOL: Anthropic.Tool = {
       note: { type: 'string', description: 'a note for the driver ("2 bags", "gate 4")' },
       routine_days: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 7 }, description: 'ONLY for a repeating trip ("every weekday", "Mon and Wed", "every day"): weekdays 1 = Monday … 7 = Sunday. "weekdays" = 1-5. Put the time in "when" (the first trip).' },
       routine_code: { type: 'string', description: 'routine code the user mentioned (RS1234)' },
+      people: { type: 'array', items: { type: 'string' }, description: 'ONLY for a team trip where several colleagues travel together ("me, Ravi and Maria to DXB"): the colleagues\' names as written, without the user himself.' },
+      cars: { type: 'integer', minimum: 1, maximum: 20, description: 'ONLY when the user asks for more than one car ("3 cars", "two cars").' },
       come: { type: 'boolean', description: 'true when the user wants a car to come to them and gives NO destination ("send me a car", "come pick me up at the office"). The destination is told later.' },
       for_person: { type: 'string', description: 'ONLY when the trip is for someone else ("book a car for Ravi", "for my colleague Maria Santos"): their name as written. Not for "me".' },
       reply: { type: 'string', description: 'ONLY for help / other: a short, polite answer (max 2 sentences). Gozy books company trips on WhatsApp.' },
@@ -153,6 +159,10 @@ export function simpleRead(text: string, c: Pick<BrainContext, 'nowDubai'>): Rea
   r.when = readWhen(t, c.nowDubai)
   if (/\bexecutive\b/i.test(t)) r.vehicle = 'executive'
   const days = readDays(t); if (days) r.routine_days = days
+  const cars = /\b(\d{1,2}|two|three|four|five)\s+cars\b/i.exec(t)?.[1]
+  if (cars) r.cars = ({ two: 2, three: 3, four: 4, five: 5 } as Record<string, number>)[cars.toLowerCase()] ?? Number(cars)
+  const team = /\b(?:with|me and|me,)\s+([A-Z][a-z]+(?:(?:,\s*|\s+and\s+)[A-Z][a-z]+)*)/.exec(t)?.[1]
+  if (team) { r.people = team.split(/,\s*|\s+and\s+/).filter(Boolean); delete r.for_person }
   if (/\b(send (me )?a car|come (and )?pick me|come to me)\b/i.test(t) && !r.dropoff) { r.come = true; if (!r.when) r.when = 'now'
     const at = /\b(?:at|from)\s+(?:the\s+)?(office|home|[A-Z][\w ]+)$/i.exec(t)?.[1]; if (at && !r.pickup) r.pickup = at }
   const forWho = /\bfor\s+(?:my\s+colleague\s+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/.exec(t)?.[1]
