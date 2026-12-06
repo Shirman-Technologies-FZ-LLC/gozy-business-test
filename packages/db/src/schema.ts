@@ -667,6 +667,8 @@ export const company_places = pgTable('company_places', {
   id:            uuid('id').primaryKey().defaultRandom(),
   company_id:    uuid('company_id').notNull().references(() => companies.id),
   kind:          text('kind').notNull(),                 // office / shared
+  code:          text('code').unique(),                  // DC482-O01, offices only (DB sets, in order) — 1.3
+  site_id:       uuid('site_id').references((): AnyPgColumn => sites.id), // office → site (1.3)
   label:         text('label').notNull(),
   address_text:  text('address_text').notNull(),
   lat:           decimal('lat', { precision: 10, scale: 7 }),
@@ -765,3 +767,69 @@ export type GuestGrant      = typeof guest_grants.$inferSelect
 export type NewGuestGrant   = typeof guest_grants.$inferInsert
 export type PersonPlace     = typeof person_places.$inferSelect
 export type NewPersonPlace  = typeof person_places.$inferInsert
+
+// Task 1.3 (6 Dec 2026) — SQL: sql/business/03_fleet.sql
+// Codes in order (DB sets): hub DH01 · site DS01 · office DC482-O01 (on company_places)
+
+// ── B8. hubs ── Gozy bases
+export const hubs = pgTable('hubs', {
+  id:            uuid('id').primaryKey().defaultRandom(),
+  code:          text('code').unique(),                       // DH01
+  name:          text('name').notNull(),
+  emirate:       text('emirate').notNull().default('Dubai'),
+  address_text:  text('address_text'),
+  lat:           decimal('lat', { precision: 10, scale: 7 }),
+  lng:           decimal('lng', { precision: 10, scale: 7 }),
+  parking_spots: integer('parking_spots'),
+  charging:      boolean('charging').notNull().default(false),
+  status:        text('status').notNull().default('active'),  // active / archived
+  created_at:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// ── B9. sites ── where cars wait near offices; mapped to a hub (change any time)
+export const sites = pgTable('sites', {
+  id:            uuid('id').primaryKey().defaultRandom(),
+  code:          text('code').unique(),                       // DS01
+  name:          text('name').notNull(),
+  emirate:       text('emirate').notNull().default('Dubai'),
+  hub_id:        uuid('hub_id').references(() => hubs.id),
+  address_text:  text('address_text'),
+  lat:           decimal('lat', { precision: 10, scale: 7 }),
+  lng:           decimal('lng', { precision: 10, scale: 7 }),
+  parking_spots: integer('parking_spots'),
+  charging:      boolean('charging').notNull().default(false),
+  status:        text('status').notNull().default('active'),  // active / archived
+  created_at:    timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// ── B10. vehicles ── every car; mapped to hub and optional site (change any time)
+export const vehicles = pgTable('vehicles', {
+  id:           uuid('id').primaryKey().defaultRandom(),
+  plate:        text('plate').notNull().unique(),
+  vehicle_type: text('vehicle_type').notNull(),               // team / executive
+  make_model:   text('make_model'),
+  color:        text('color'),
+  seats:        integer('seats').notNull().default(4),
+  partner:      text('partner'),
+  qr_code:      text('qr_code').notNull().unique().default(sql`upper(substr(md5(random()::text || clock_timestamp()::text), 1, 10))`),          // in-car QR (DB default random)
+  hub_id:       uuid('hub_id').references(() => hubs.id),
+  site_id:      uuid('site_id').references(() => sites.id),
+  status:       text('status').notNull().default('active'),   // active / maintenance / archived
+  created_at:   timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+// ── B11. driver_vehicle_assignments ── 1 driver = 1 car, 1 car = 1 driver at a time (open = ended_at null)
+export const driver_vehicle_assignments = pgTable('driver_vehicle_assignments', {
+  id:         uuid('id').primaryKey().defaultRandom(),
+  driver_id:  uuid('driver_id').notNull().references(() => drivers.id),
+  vehicle_id: uuid('vehicle_id').notNull().references(() => vehicles.id),
+  started_at: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  ended_at:   timestamp('ended_at', { withTimezone: true }),
+  set_by:     text('set_by').notNull().default('driver_app'), // driver_app / ops
+})
+
+export type Hub                      = typeof hubs.$inferSelect
+export type Site                     = typeof sites.$inferSelect
+export type Vehicle                  = typeof vehicles.$inferSelect
+export type NewVehicle               = typeof vehicles.$inferInsert
+export type DriverVehicleAssignment  = typeof driver_vehicle_assignments.$inferSelect
