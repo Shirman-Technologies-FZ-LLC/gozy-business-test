@@ -20,6 +20,7 @@ import { ensureTripMessages } from './tripMessages'
 import { companyMonth } from './ledger'
 import { EMIRATES } from './rules'
 import { runMonthEnd } from './invoices'
+import QRCode from 'qrcode'
 
 const rowsOf = (r: any): any[] => (r?.rows ?? (Array.isArray(r) ? r : [])) as any[]
 const one = async (q: any) => rowsOf(await db.execute(q))[0] ?? null
@@ -261,6 +262,13 @@ export function registerOpsRoutes(app: Hono): void {
       hub_id = case when ${b.hub !== undefined} then (select id from hubs where code = ${b.hub ?? ''}) else hub_id end
       where id = ${(c.req.param('id') as string)}::uuid`)
     return c.json({ ok: true })
+  })
+  app.get(R('/vehicles/:id/qr.png'), async c => {
+    const s = await guard(c); if (s instanceof Response) return s
+    const v = await one(sql`select qr_code from vehicles where id = ${(c.req.param('id') as string)}::uuid`)
+    if (!v) return c.json({ error: 'Not found' }, 404)
+    const png = await QRCode.toBuffer(String(v.qr_code), { width: 600, margin: 2 })
+    return new Response(new Uint8Array(png), { headers: { 'Content-Type': 'image/png' } })
   })
   app.get(R('/hubs'), async c => {
     const s = await guard(c); if (s instanceof Response) return s

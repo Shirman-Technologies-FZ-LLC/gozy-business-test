@@ -3,7 +3,7 @@ name: Deploy Gozy Business
 on:
   push:
     branches: [main]
-    paths-ignore: ['command-center/**', 'driver-app/**', 'portal/**', 'README.md', 'docs/**']   # these do not change the server
+    paths-ignore: ['command-center/**', 'driver-app/**', 'driver-app-business/**', 'README.md', 'docs/**']   # these do not change the server (portal + Business Command Center ARE built into it)
   workflow_dispatch:
 concurrency:
   group: deploy-${{ github.repository }}

@@ -1,3 +1,14 @@
+# ── Gozy Business web apps (customer portal + Command Center), served by this server at /portal and /ops ──
+FROM node:20-alpine AS web
+WORKDIR /w
+COPY web-shared/ ./web-shared/
+COPY portal/package.json portal/package-lock.json ./portal/
+COPY business-command-center/package.json business-command-center/package-lock.json ./business-command-center/
+RUN cd portal && npm ci --no-audit --no-fund && cd ../business-command-center && npm ci --no-audit --no-fund
+COPY portal/ ./portal/
+COPY business-command-center/ ./business-command-center/
+RUN cd portal && npm run build && cd ../business-command-center && npm run build
+
 FROM node:20-alpine
 
 WORKDIR /app
@@ -34,6 +45,10 @@ RUN cd apps/api && esbuild src/index.ts \
   --external:@resvg/resvg-js \
   --outfile=dist/index.js \
   --tsconfig=tsconfig.json
+
+COPY --from=web /w/portal/dist ./web/portal
+COPY --from=web /w/business-command-center/dist ./web/ops
+ENV WEB_ROOT=/app/web
 
 EXPOSE 3000
 
