@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Card, Table, PhasePill, Spinner, Notice, useData, Button, Input, Select, Modal } from '@shared/ui'
+import { Card, Table, PhasePill, Pill, Spinner, Notice, useData, Button, Input, Select, Modal } from '@shared/ui'
 import { time, num, dubaiDay, addDays, dayLabel } from '@shared/format'
 import { O } from '../lib'
 import { AssignTrip } from './AssignTrip'
@@ -29,7 +29,9 @@ export function Trips({ q }: { q: URLSearchParams }) {
       <Card>{!data ? <Spinner /> : <Table head={['Pickup', 'Trip', 'Company', 'User', 'Route', 'Car', 'Driver', 'Status', 'Tokens', '']}
         rows={rows.map(t => [time(t.at), <span className="font-mono text-xs">{t.ref}</span>, <div>{t.company.name}<div className="text-xs text-gozy-faint">{t.company.accountId}</div></div>,
           <div>{t.user.name}<div className="text-xs text-gozy-faint">{t.user.phone}</div></div>,
-          <div>{t.from} → {t.to}{t.stops.length > 0 && <div className="text-xs text-gozy-faint">via {t.stops.join(', ')}</div>}{t.flightNo && <div className="text-xs text-gozy-faint">✈ {t.flightNo}</div>}</div>,
+          <div>{t.from} → {t.to}{t.stops.length > 0 && <div className="text-xs text-gozy-faint">via {t.stops.join(', ')}</div>}
+            <div className="mt-1 flex flex-wrap gap-1">{t.outsideAccess && <Pill tone="amber">Outside access</Pill>}{t.come && <Pill tone="blue">Come</Pill>}
+              {t.routine && <Pill>Routine {t.routine}</Pill>}{t.task && <Pill>Task {t.task}</Pill>}{t.bookedBy && <Pill>By {t.bookedBy}</Pill>}</div>{t.flightNo && <div className="text-xs text-gozy-faint">✈ {t.flightNo}</div>}</div>,
           t.vehicleType, t.driver ? <div>{t.driver.name}<div className="text-xs text-gozy-faint">{t.car?.plate}</div></div> : '—', <PhasePill phase={t.phase} />,
           t.tokensUsed != null ? num(t.tokensUsed) : t.estTokens != null ? <span className="text-gozy-faint">~{num(t.estTokens)}</span> : '—',
           open(t) ? <div className="flex gap-1"><Button small kind="secondary" onClick={() => setAssign(t)}>{t.driver ? 'Change' : 'Assign'}</Button>

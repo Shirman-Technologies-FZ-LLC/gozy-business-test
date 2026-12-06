@@ -37,10 +37,12 @@ export function todayDubai(): string { return new Date(Date.now() + 4 * 3600_000
 export const TRIP_LIST = sql`
   select b.id, b.booking_ref as ref, b.status, b.scheduled_for, b.waypoints, b.vehicle_type, b.est_tokens, b.rides_deducted as tokens_used,
          b.km_actual, b.en_route_at, b.arrived_at, b.journey_started_at, b.completed_at, b.acknowledged_at, b.cancelled_by, b.note, b.flight_no,
+         b.is_come, b.outside_access, b.outside_access_reason, b.group_ref, t.code as task_code, bb.full_name as booked_by,
          c.id as company_id, c.name as company, c.account_id, u.full_name as user_name, u.gozy_id, u.whatsapp as user_phone,
          d.id as driver_id, d.name as driver, d.phone as driver_phone, v.plate, v.make_model
     from bookings b join companies c on c.id = b.company_id left join users u on u.id = b.user_id
-    left join drivers d on d.id = b.driver_id left join vehicles v on v.id = b.vehicle_id`
+    left join drivers d on d.id = b.driver_id left join vehicles v on v.id = b.vehicle_id
+    left join tasks t on t.id = b.task_id left join users bb on bb.id = b.booked_by_user_id and bb.id <> b.user_id`
 
 export function tripOut(r: any) {
   const wp: any[] = Array.isArray(r.waypoints) ? r.waypoints : JSON.parse(r.waypoints ?? '[]')
@@ -52,6 +54,7 @@ export function tripOut(r: any) {
     stops: wp.filter(w => w.type === 'stop').map(w => w.place_name), vehicleType: r.vehicle_type,
     estTokens: r.est_tokens != null ? Number(r.est_tokens) : null, tokensUsed: r.tokens_used != null && r.status === 'completed' ? Number(r.tokens_used) : null,
     km: r.km_actual != null ? Number(r.km_actual) : null, cancelledBy: r.cancelled_by, note: r.note, flightNo: r.flight_no,
+    come: !!r.is_come, outsideAccess: r.outside_access ? (r.outside_access_reason ?? 'yes') : null, routine: r.group_ref ?? null, task: r.task_code ?? null, bookedBy: r.booked_by ?? null,
     company: { id: r.company_id, name: r.company, accountId: r.account_id }, user: { name: r.user_name, gozyId: r.gozy_id, phone: r.user_phone },
     driver: r.driver_id ? { id: r.driver_id, name: r.driver, phone: r.driver_phone } : null, car: r.plate ? { plate: r.plate, model: r.make_model } : null,
   }

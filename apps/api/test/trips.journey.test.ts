@@ -298,3 +298,30 @@ describe('routines (B3.10)', () => {
     expect((await pg`select count(*)::int as n from bookings where group_ref = ${code} and status not in ('cancelled')`)[0].n).toBe(0)
   })
 })
+
+describe('"come" — a car comes, destination later (B3)', () => {
+  it('"send me a car at the office" → come card → booked; destination written later goes to that trip', async () => {
+    await say(MARIA, 'send me a car at the office')
+    const card = await last(MARIA)
+    expect(card.text).toMatch(/a car comes to you/); expect(card.text).toMatch(/ACME HQ/)
+    await tap(MARIA, 'bk_confirm')
+    const ref = refIn((await last(MARIA)).text)
+    expect((await last(MARIA)).text).toMatch(/When you know where you're going, just write it here/)
+    const b = await tripOf(ref)
+    expect(b.is_come).toBe(true)
+    await say(MARIA, 'to Dubai Mall')
+    expect((await last(MARIA)).text).toBe(`✅ Destination for ${ref}: Dubai Mall main entrance. Driver has it.`)
+    const wp = (await tripOf(ref)).waypoints
+    expect(wp[wp.length - 1].place_name).toBe('Dubai Mall main entrance')
+  })
+  it('outside the person\'s access it still goes ahead, flagged for the Admin', async () => {
+    await pg`update access_profiles set days = '{}' where user_id = (select id from users where whatsapp = '+971500000014')`
+    try {
+      await say(AHMED, 'send me a car at the office')
+      await tap(AHMED, 'bk_confirm')
+      const ref = refIn((await last(AHMED)).text)
+      const b = await tripOf(ref)
+      expect(b.outside_access).toBe(true); expect(b.outside_access_reason).toBe('day')
+    } finally { await pg`update access_profiles set days = '{1,2,3,4,5,6,7}' where user_id = (select id from users where whatsapp = '+971500000014')` }
+  })
+})

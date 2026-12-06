@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Card, Table, PhasePill, Spinner, Notice, useData, Button, Input, Select, Modal } from '@shared/ui'
+import { Card, Table, PhasePill, Pill, Spinner, Notice, useData, Button, Input, Select, Modal } from '@shared/ui'
 import { dayTime, num, dubaiDay, addDays } from '@shared/format'
 import { P } from '../lib'
 
@@ -30,7 +30,9 @@ export function Trips({ q }: { q: URLSearchParams }) {
       <Card>{loading && !data ? <Spinner /> :
         <Table head={['Time', 'Trip', 'Who', 'Route', 'Driver / car', 'Status', 'Km', 'Tokens', '']} empty="No trips in these days."
           rows={rows.map(t => [dayTime(t.at), <span className="font-mono text-xs">{t.ref}</span>, <div>{t.user.name}<div className="text-xs text-gozy-faint">{t.user.gozyId}</div></div>,
-            <div>{t.from} → {t.to}{t.stops.length > 0 && <div className="text-xs text-gozy-faint">via {t.stops.join(', ')}</div>}</div>,
+            <div>{t.from} → {t.to}{t.stops.length > 0 && <div className="text-xs text-gozy-faint">via {t.stops.join(', ')}</div>}
+            <div className="mt-1 flex flex-wrap gap-1">{t.outsideAccess && <Pill tone="amber">Outside access</Pill>}{t.come && <Pill tone="blue">Come</Pill>}
+              {t.routine && <Pill>Routine {t.routine}</Pill>}{t.task && <Pill>Task {t.task}</Pill>}{t.bookedBy && <Pill>By {t.bookedBy}</Pill>}</div></div>,
             t.driver ? <div>{t.driver.name}<div className="text-xs text-gozy-faint">{t.car?.plate}</div></div> : '—', <PhasePill phase={t.phase} />,
             t.km != null ? num(t.km) : '—', t.tokensUsed != null ? num(t.tokensUsed) : '—',
             ['no_driver', 'assigned', 'acknowledged', 'on_the_way', 'at_pickup'].includes(t.phase) ? <Button kind="danger" small onClick={() => setCancel(t)}>Cancel</Button> : null])} />}

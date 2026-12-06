@@ -19,6 +19,7 @@ import { dubaiToInstant } from './brain'
 const rowsOf = (r: any): any[] => (r?.rows ?? (Array.isArray(r) ? r : [])) as any[]
 
 export interface TripDraft {
+  come?: boolean | null           // destination told later
   pickup?: Place | null
   dropoff?: Place | null
   stops?: Place[]
@@ -55,22 +56,26 @@ export async function createTrip(x: {
   taskTitle?: string | null
   /** routine trips: fixed time, code RS####-NN, group RS#### */
   at?: Date; ref?: string; groupRef?: string
+  /** "come" trips always go ahead; outside the person's access → flagged for the Admin with this reason */
+  outsideAccess?: string | null
 }): Promise<CreatedTrip> {
   const d = x.draft
   const at = x.at ?? pickupInstant(d.when) ?? new Date()
   const wp = [
     { ...wpOf(d.pickup!), type: 'pickup' },
     ...(d.stops ?? []).map(s => ({ ...wpOf(s), type: 'stop' })),
-    { ...wpOf(d.dropoff!), type: 'destination' },
+    d.dropoff ? { ...wpOf(d.dropoff), type: 'destination' } : { type: 'destination', address: '', lat: null, lng: null, place_name: 'Destination later', later: true },
   ]
   const token = randomUUID()
   const rows = rowsOf(await db.execute(sql`
     insert into bookings (subscriber_id, company_id, user_id, booked_by_user_id, waypoints, scheduled_for, status, tracking_token,
-                          rides_declared, km_estimated, est_tokens, est_km, vehicle_type, pickup_is_office, airport_pickup, flight_no, note)
+                          rides_declared, km_estimated, est_tokens, est_km, vehicle_type, pickup_is_office, airport_pickup, flight_no, note, is_come,
+                          outside_access, outside_access_reason)
     values (null, ${x.companyId}::uuid, ${x.userId}::uuid, ${x.bookedByUserId}::uuid, ${JSON.stringify(wp)}::jsonb,
             ${at.toISOString()}::timestamptz at time zone 'UTC', 'scheduled', ${token},
             ${Math.min(99, x.quote.tokens)}, ${x.quote.km != null ? Math.round(x.quote.km) : null}, ${x.quote.tokens}, ${x.quote.km},
-            ${x.vehicleType}, ${d.pickup?.kind === 'office'}, ${!!d.pickup?.airport}, ${d.flightNo ?? null}, ${d.note ?? null})
+            ${x.vehicleType}, ${d.pickup?.kind === 'office'}, ${!!d.pickup?.airport}, ${d.flightNo ?? null}, ${d.note ?? null}, ${!!d.come},
+            ${!!x.outsideAccess}, ${x.outsideAccess ?? null})
     returning id`))
   const id = String(rows[0].id)
   // B2C code rule A####. The Supabase trigger may have set it already — keep that one.
@@ -218,4 +223,16 @@ export async function changeTrip(id: string, d: TripDraft, vehicleType: 'team' |
   if (moved) await db.execute(sql`delete from business_trip_events where booking_id = ${id}::uuid and (kind like 'driver:%' or kind = 'tracking')`)
   trace.event({ stage: 'tool_result', name: 'business_trip_changed', payload: { id, at: at.toISOString(), moved } })
   return { at }
+}
+
+/** A "come" trip of this user still waiting for its destination (newest). */
+export async function openComeTrip(userId: string): Promise<{ id: string; ref: string } | null> {
+  const r = rowsOf(await db.execute(sql`select id, booking_ref from bookings where user_id = ${userId}::uuid and is_come
+    and status in ('scheduled','assigned','confirmed') and coalesce((waypoints->-1->>'later')::boolean, false) order by created_at desc limit 1`))[0]
+  return r ? { id: String(r.id), ref: String(r.booking_ref) } : null
+}
+export async function setDestination(id: string, p: Place): Promise<void> {
+  await db.execute(sql`update bookings set waypoints = jsonb_set(waypoints, array[(jsonb_array_length(waypoints) - 1)::text],
+    ${JSON.stringify({ ...wpOf(p), type: 'destination' })}::jsonb) where id = ${id}::uuid`)
+  trace.event({ stage: 'tool_result', name: 'business_come_destination', payload: { id, to: p.label } })
 }

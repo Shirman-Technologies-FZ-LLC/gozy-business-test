@@ -31,6 +31,8 @@ export interface Reading {
   /** a repeating trip: weekdays 1 = Mon … 7 = Sun */
   routine_days?: number[] | null
   routine_code?: string | null
+  /** "send me a car" / "come pick me up" — destination not given yet */
+  come?: boolean | null
   reply?: string | null
 }
 
@@ -62,6 +64,7 @@ const TOOL: Anthropic.Tool = {
       note: { type: 'string', description: 'a note for the driver ("2 bags", "gate 4")' },
       routine_days: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 7 }, description: 'ONLY for a repeating trip ("every weekday", "Mon and Wed", "every day"): weekdays 1 = Monday … 7 = Sunday. "weekdays" = 1-5. Put the time in "when" (the first trip).' },
       routine_code: { type: 'string', description: 'routine code the user mentioned (RS1234)' },
+      come: { type: 'boolean', description: 'true when the user wants a car to come to them and gives NO destination ("send me a car", "come pick me up at the office"). The destination is told later.' },
       for_person: { type: 'string', description: 'ONLY when the trip is for someone else ("book a car for Ravi", "for my colleague Maria Santos"): their name as written. Not for "me".' },
       reply: { type: 'string', description: 'ONLY for help / other: a short, polite answer (max 2 sentences). Gozy books company trips on WhatsApp.' },
     },
@@ -150,10 +153,12 @@ export function simpleRead(text: string, c: Pick<BrainContext, 'nowDubai'>): Rea
   r.when = readWhen(t, c.nowDubai)
   if (/\bexecutive\b/i.test(t)) r.vehicle = 'executive'
   const days = readDays(t); if (days) r.routine_days = days
+  if (/\b(send (me )?a car|come (and )?pick me|come to me)\b/i.test(t) && !r.dropoff) { r.come = true; if (!r.when) r.when = 'now'
+    const at = /\b(?:at|from)\s+(?:the\s+)?(office|home|[A-Z][\w ]+)$/i.exec(t)?.[1]; if (at && !r.pickup) r.pickup = at }
   const forWho = /\bfor\s+(?:my\s+colleague\s+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/.exec(t)?.[1]
   if (forWho && !/^(Me|Tomorrow|Today)$/.test(forWho)) r.for_person = forWho
   const fl = /\b([A-Z]{2}\d{2,4})\b/.exec(t)?.[1]; if (fl && /flight|land/i.test(t)) r.flight_no = fl
-  if (!r.pickup && !r.dropoff && !r.when && !r.stops) return { intent: 'other', reply: null }
+  if (!r.pickup && !r.dropoff && !r.when && !r.stops && !r.come) return { intent: 'other', reply: null }
   return r
 }
 

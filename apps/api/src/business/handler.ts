@@ -16,7 +16,7 @@ import { trace } from '../trace'
 import { BusinessUser } from './whoIsWriting'
 import { brain, Reading, dubaiNow, parseDubai, DUBAI_OFFSET_MS } from './brain'
 import { findPlace, placeFromPin, Place } from './geo'
-import { TripDraft, quote, createTrip, pickupInstant, upcomingTrips, tripByRef, cancelQuote, cancelTrip, tripById, TripRow, changeTrip, draftOfTrip } from './trips'
+import { TripDraft, quote, createTrip, pickupInstant, upcomingTrips, tripByRef, cancelQuote, cancelTrip, tripById, TripRow, changeTrip, draftOfTrip, openComeTrip, setDestination } from './trips'
 import { checkAccess } from './accessCheck'
 import { assignTrip, ASSIGN_AHEAD_MIN } from './dispatch'
 import { findColleague } from './people'
@@ -160,6 +160,19 @@ async function placeNames(u: BusinessUser): Promise<string[]> {
 async function applyBooking(phone: string, u: BusinessUser, d: Draft, r: Reading) {
   if (d.step !== 'collect') d.step = 'collect'
   const ctx = { userId: u.userId, companyId: u.company.id, baseOfficeId: u.baseOfficeId }
+  // "come" trip waiting for its destination: a bare destination goes to that trip
+  if (r.dropoff && !r.pickup && !r.when && !r.come && !hasAny(d.data)) {
+    const open = await openComeTrip(u.userId)
+    if (open) {
+      const p = await findPlace(r.dropoff, ctx)
+      if (!p) return reply(phone, d, BT.notFound(r.dropoff))
+      await setDestination(open.id, p)
+      return reply(phone, d, BT.destinationSet(open.ref, p.label))
+    }
+  }
+  // a whole new request (both places, or "send me a car") starts a fresh trip — nothing old is carried over by mistake
+  if (!d.data.editing && (r.come || (r.pickup && r.dropoff))) d.data = { history: d.data.history }
+  if (r.come && !r.dropoff && !d.data.editing) d.data.come = true
   const resolve = async (words: string | null | undefined): Promise<Place | 'missing' | null> => {
     if (!words?.trim()) return null
     return (await findPlace(words, ctx)) ?? 'missing'
@@ -186,6 +199,7 @@ async function applyBooking(phone: string, u: BusinessUser, d: Draft, r: Reading
     if (u.access && !u.access.routines) return reply(phone, d, BT.noRoutineAccess)
     d.data.routineDays = [...new Set(r.routine_days.filter(x => x >= 1 && x <= 7))].sort()
   }
+  if (d.data.come && !d.data.pickup) d.data.pickup = await lastDropOrOffice(u)
   if (r.when) d.data.when = r.when
   if (r.vehicle) d.data.vehicle = r.vehicle
   if (r.flight_no) d.data.flightNo = r.flight_no
@@ -197,6 +211,7 @@ async function applyBooking(phone: string, u: BusinessUser, d: Draft, r: Reading
 async function next(phone: string, u: BusinessUser, d: Draft) {
   const x = d.data
   if (!x.pickup) return reply(phone, d, BT.askPickup)
+  if (x.come && !x.dropoff) return comeCard(phone, u, d)
   if (!x.dropoff) return reply(phone, d, BT.askDropoff)
   if (!x.when) return reply(phone, d, x.routineDays?.length ? BT.routineNeedsTime : BT.askWhen)
   if (x.routineDays?.length && x.when === 'now') { x.when = null; return reply(phone, d, BT.routineNeedsTime) }
@@ -251,8 +266,41 @@ async function accessDenied(u: BusinessUser, x: DraftData, at: Date, vehicle: 't
   return (x.forUserId && a.reason) ? `${x.forName}: ${a.reason}` : (a.reason ?? BT.busy)
 }
 
+// ── "come": a car comes to the user, destination later (B3). Always goes ahead; outside access → flagged. ──
+async function lastDropOrOffice(u: BusinessUser): Promise<Place | null> {
+  const last = rowsOf(await db.execute(sql`select waypoints->-1 as w from bookings where user_id = ${u.userId}::uuid and status = 'completed'
+    and completed_at > (now() at time zone 'UTC') - interval '12 hours' and not coalesce((waypoints->-1->>'later')::boolean, false)
+    order by completed_at desc limit 1`))[0]?.w
+  if (last?.address) return { label: last.place_name ?? last.address, address: last.address, lat: last.lat ?? null, lng: last.lng ?? null,
+                              emirate: last.emirate ?? null, kind: last.kind ?? 'google', officeId: last.office_id ?? null }
+  return findPlace('office', { userId: u.userId, companyId: u.company.id, baseOfficeId: u.baseOfficeId })
+}
+async function comeCard(phone: string, u: BusinessUser, d: Draft) {
+  const x = d.data
+  if (!x.when) x.when = 'now'
+  const at = pickupInstant(x.when) ?? new Date()
+  const vehicle = await vehicleFor(u, x)
+  d.step = 'confirm'
+  return buttons(phone, d, BT.comeCard({ when: x.when === 'now' ? 'Now' : whenLabel(at), from: x.pickup!.label, car: vehicle === 'executive' ? 'Executive car' : 'Team car' }),
+    [{ id: BTN.confirm, title: 'Confirm' }, { id: BTN.change, title: 'Change' }, { id: BTN.drop, title: 'Cancel' }])
+}
+async function bookCome(phone: string, u: BusinessUser, d: Draft) {
+  const x = d.data
+  const at = pickupInstant(x.when ?? 'now') ?? new Date()
+  const vehicle = await vehicleFor(u, x)
+  const a = await checkAccess(u.userId, { pickupAt: at, vehicleType: vehicle, pickupCompanyPlace: x.pickup!.kind === 'office' || x.pickup!.kind === 'shared' })
+  const q = await quote({ ...x, dropoff: x.pickup })
+  const trip = await createTrip({ companyId: u.company.id, userId: u.userId, bookedByUserId: u.userId, draft: { ...x, dropoff: null }, vehicleType: vehicle,
+                                  quote: { ...q, tokens: 1, km: null }, outsideAccess: a.allowed ? null : (a.rule ?? 'outside access') })
+  Object.assign(d, clearTrip(d))
+  if (trip.scheduledFor.getTime() - Date.now() <= ASSIGN_AHEAD_MIN * 60_000) await assignTrip(trip.bookingId)
+  await reply(phone, d, BT.comeBooked(trip.ref))
+  await ensureTripMessages(trip.bookingId)
+}
+
 async function book(phone: string, u: BusinessUser, d: Draft) {
   const x = d.data
+  if (x.come && !x.dropoff && x.pickup) return bookCome(phone, u, d)
   if (!x.pickup || !x.dropoff || !x.when) { d.step = 'collect'; return next(phone, u, d) }
   const vehicle = await vehicleFor(u, x)
   const at = pickupInstant(x.when)!
