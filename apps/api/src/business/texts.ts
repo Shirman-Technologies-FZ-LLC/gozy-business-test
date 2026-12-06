@@ -52,6 +52,7 @@ export const BT = {
   cancelAsk: (ref: string, when: string, tokens: number) =>
     `Cancel trip *${ref}* (${when})?` + (tokens > 0 ? `\nDriver is already on the way, so cancelling uses ${tokensWord(tokens)}.` : '\nCancelling now is free.'),
   cancelled: (ref: string) => `❌ Trip ${ref} is cancelled.`,
+  noShow: (ref: string) => `Driver waited at the pickup but couldn't find you, so trip ${ref} was closed as a no-show. Write to me to book again.`,
   cancelledByGozy: (ref: string) => `❌ Trip ${ref} was cancelled by the Gozy team. Sorry for the trouble — write to me to book again.`,
   cannotCancelStarted: (ref: string) => `Trip ${ref} has already started, so it can't be cancelled. Driver can end it at any stop.`,
   noTrips: "You have no upcoming trips. Where would you like to go?",

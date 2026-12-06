@@ -14,5 +14,6 @@ export default async function setup() {
   process.env.TRACE_OFF = '1'
   process.env.TZ = 'UTC'
   process.env.BUSINESS_TICK = 'off'
+  process.env.BUSINESS_GPS_KM = 'off'
   return async () => { srv.close() }
 }

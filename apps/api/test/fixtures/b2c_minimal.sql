@@ -29,3 +29,7 @@ create table if not exists public.stops (id uuid primary key default gen_random_
 create table if not exists public.assignment_offers (id uuid primary key default gen_random_uuid(), booking_id uuid not null, driver_id uuid not null,
   stage text, status text not null default 'pending', expires_at timestamptz, created_at timestamptz default now());
 create table if not exists public.gozy_settings (key text primary key, value text);
+create table if not exists public.driver_locations (id bigserial primary key, driver_id uuid not null, booking_id uuid, lat numeric(10,7) not null,
+  lng numeric(10,7) not null, speed_kmh numeric(5,1), heading int, recorded_at timestamp not null, received_at timestamp default now());
+alter table public.bookings add column if not exists balance_deducted_at timestamptz;
+alter table public.bookings add column if not exists cascade_queued_at timestamptz;

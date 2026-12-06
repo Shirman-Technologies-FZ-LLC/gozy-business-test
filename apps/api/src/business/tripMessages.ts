@@ -61,6 +61,7 @@ export async function ensureTripMessages(bookingId: string, now = new Date()): P
     return
   }
   if (b.status === 'completed') return            // the completion message comes from completeBusinessTrip
+  if (b.status === 'no_show') { await tell(bookingId, 'no_show', BT.noShow(t.ref)); return }
   if (b.driver_id && t.driverName) {
     await tell(bookingId, `driver:${b.driver_id}`, BT.driverCard({ ref: t.ref, when: whenLabel(t.scheduledFor, now), from: t.from, to: t.to,
       driver: t.driverName, car: t.car ?? (t.vehicleType === 'executive' ? 'Executive car' : 'Team car'), plate: t.plate ?? '' }))
@@ -152,6 +153,9 @@ export async function businessTick(now = new Date()): Promise<void> {
 
   // 5 waiting charges
   try { await chargeWaiting(now) } catch (e: any) { console.warn('[business] waiting charges failed', e?.message) }
+
+  // 6 month end (invoices + carry-over), once a month
+  try { await (await import('./invoices')).monthEndIfDue(now) } catch (e: any) { console.warn('[business] month end failed', e?.message) }
 }
 
 let started = false

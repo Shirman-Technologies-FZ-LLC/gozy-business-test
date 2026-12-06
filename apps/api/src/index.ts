@@ -37,6 +37,11 @@ import { registerPortalPeopleRoutes } from './business/portalPeople'            
 import { runBusinessMigrations, lastMigrationRun } from './business/migrate'                                // Gozy Business: DB changes applied on start
 import { routeBusinessMessage } from './business/inbound'                                    // Gozy Business 1.9: every company user → Business engine
 import { registerBusinessTick } from './business/tripMessages'                               // Gozy Business 1.16: assign · acknowledge · messages · waiting
+import { registerAuthRoutes } from './business/auth'                                        // Gozy Business: login by code (portal · Command Center · driver app)
+import { registerDriverRoutes } from './business/driverApi'                                 // Gozy Business step 2: driver app API
+import { registerOpsRoutes as registerBusinessOpsRoutes } from './business/opsApi'         // Gozy Business step 3: Command Center API
+import { registerPortalDataRoutes } from './business/portalData'                            // Gozy Business step 4: portal data
+import { registerWebApps } from './business/webApps'                                        // Gozy Business: portal + Command Center pages
 import { trace } from './trace'   // request-id tracing → system_events (Build 1b)
 import { recordInbound } from './window'   // WhatsApp 24-hour window clock
 import { deliverPendingFollowup } from './followup'   // Build 5 — full message after a template
@@ -785,6 +790,11 @@ registerWaitCharges()      // Build 27: wait & no-show ride charges, every 30s (
 registerWebRoutes(app)     // website checkout routes — inert unless WEB_CHECKOUT=on
 registerOpsRoutes(app)     // P1: /api/ops/* manage & cancel — 503 unless OPS_API_KEY is set
 registerPortalPeopleRoutes(app)   // Gozy Business 1.5: /api/portal/* — customer portal, Admin login only
+registerAuthRoutes(app)            // Gozy Business: /api/auth/code + /api/auth/verify
+registerPortalDataRoutes(app)      // Gozy Business: /api/portal/dashboard, trips, tokens, invoices, places, settings
+registerDriverRoutes(app)          // Gozy Business: /api/driver/*
+registerBusinessOpsRoutes(app)     // Gozy Business: /api/ops/b/*
+registerWebApps(app)               // Gozy Business: /portal (customers) · /ops (Gozy team)
 // Gozy Business: build + database-change status (no data, file names only) — lets the team check a deploy without DB access.
 app.get('/api/business/status', c => c.json({ env: process.env.GOZY_ENV ?? null, migrations: lastMigrationRun }))
 registerPlanActionsCheck() // P1: nightly check 02:xx Dubai (log vs rides) → ops alert

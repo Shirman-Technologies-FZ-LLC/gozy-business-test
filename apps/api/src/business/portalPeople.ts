@@ -21,6 +21,7 @@
 
 import type { Hono, Context } from 'hono'
 import { cors } from 'hono/cors'
+import { readSession } from './auth'
 import { sql } from 'drizzle-orm'
 import { db } from '@gozy/db'
 import ExcelJS from 'exceljs'
@@ -35,13 +36,23 @@ const rowsOf = (r: any): any[] => (r?.rows ?? (Array.isArray(r) ? r : [])) as an
 const one = async (q: any): Promise<any | null> => rowsOf(await db.execute(q))[0] ?? null
 
 // ── who is logged in ────────────────────────────────────────
-interface Admin { userId: string; gozyId: string; name: string; companyId: string; accountId: string; companyName: string }
+export interface Admin { userId: string; gozyId: string; name: string; companyId: string; accountId: string; companyName: string }
 const cache = new Map<string, { until: number; admin: Admin | null }>()
 
-async function portalAdmin(c: Context): Promise<Admin | null> {
+export async function portalAdmin(c: Context): Promise<Admin | null> {
   const m = /^Bearer\s+([A-Za-z0-9._~+/=-]{20,4096})$/.exec(String(c.req.header('Authorization') ?? '').trim())
   if (!m) return null
   const token = m[1]
+  // Gozy login (business/auth.ts): email / WhatsApp + code → signed session
+  const own = readSession(token)
+  if (own) {
+    if (own.kind !== 'admin') return null
+    const a = await one(sql`
+      select us.id, us.gozy_id, us.full_name, c.id as company_id, c.account_id, c.name as company_name
+        from public.users us join public.companies c on c.id = us.company_id
+       where us.id = ${own.id}::uuid and us.role = 'admin' and us.status = 'active' and c.status = 'active' limit 1`)
+    return a ? { userId: a.id, gozyId: a.gozy_id, name: a.full_name, companyId: a.company_id, accountId: a.account_id, companyName: a.company_name } : null
+  }
   const hit = cache.get(token)
   if (hit && hit.until > Date.now()) return hit.admin
   const base = (process.env.SUPABASE_URL ?? '').replace(/\/+$/, '')
@@ -305,7 +316,7 @@ function activationEmail(a: Admin) {
 
 // ── routes ───────────────────────────────────────────────────
 export function registerPortalPeopleRoutes(app: Hono): void {
-  app.use('/api/portal/*', cors({ origin: ORIGINS, allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'], allowHeaders: ['Authorization', 'Content-Type'], maxAge: 600 }))
+  app.use('/api/portal/*', cors({ origin: ORIGINS, allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'], allowHeaders: ['Authorization', 'Content-Type'], maxAge: 600 }))
 
   const guard = async (c: Context): Promise<Admin | Response> => (await portalAdmin(c)) ?? c.json({ error: 'Please log in as an Admin of your company.' }, 401)
 
