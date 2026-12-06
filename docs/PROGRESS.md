@@ -30,7 +30,13 @@ Gates: 1 tsc (no new errors; 3 old B2C errors known) · 2 rule tests · 3 SQL ru
 - Waiting at a company-office pickup is free (like cancel / no-show there).
 - Engine assigns (no accept/pass); not acknowledged in 5 min → next driver; trips > 12 h ahead assigned by the 30-s tick.
 - "no" while a trip is being built drops it. A draft untouched for 6 h is forgotten.
-- Change of a booked trip = cancel + book again (free before Driver is on the way) — real "change" later.
+- Change of a booked trip: change card → applied while Driver is not on the way; new time / car type → car found again.
+- Logins without passwords: email / phone → 6-digit code (TEST shows it on screen); max 5 codes / 15 min, 3 tries each.
+- Portal + Command Center are served by the API server (/portal, /ops): no extra hosting, no keys in the browser.
+- Business Command Center is a new app (business-command-center/); the B2C command-center/ is untouched.
+- Business driver app is a new lean app (driver-app-business/) on the backend API; the B2C driver-app/ is untouched.
+- Team trip: max 4 people per car, 1 token per car. Many cars: one task, same team code. Routine trips 7 days ahead, day card 8 PM.
+- "come": pickup = last drop-off in 12 h, else base office; always goes ahead; outside access flagged.
 
 ## Done
 0.1–0.3, 0.5, 0.7–0.13 · 1.1 recognise person · 1.2 access check · 1.3 activation (company QR → email → code → missing
@@ -40,9 +46,18 @@ questions → profile card + tips) · 1.4 not-served replies · 1.5 portal data:
 brain = forced tool, places by name, confirm card, booking A####, dispatch by car type/site/hub with acknowledge timer,
 driver card / tracking / arrived messages once, B4 tokens to company ledger at completion, waiting, cancel, no-show).
 
+Products built (6 Dec): WhatsApp AI + backend (business/*), customer portal (portal/ → /portal), Business Command Center
+(business-command-center/ → /ops), Business driver app (driver-app-business/, Expo; AK builds). Login for all three = code
+(business/auth.ts). Features: activation, one trip, change, cancel, status, my trips, places by name, pins, voice notes,
+for a colleague (task), team trip, many cars, routines + day cards, "come", dispatch + acknowledge, waiting / no-show /
+cancel tokens, completion → ledger, month end invoices, portal (home, trips, people, tokens, invoices, places, settings),
+Command Center (live, trips + assign, drivers, cars + QR, hubs & sites, companies, tokens). Test guide: docs/TEST_GUIDE.md.
+
 ## Next
-1.18+ portal data · Command Center (is_ops policies + company trips) · driver app Business RPCs · customer portal app.
+Stay with me · in-car QR · guests from WhatsApp · flight tracking (AviationStack) · SES email · WhatsApp templates for >24 h ·
+run Gate 5 with an ANTHROPIC_API_KEY GitHub secret · Challenger review (agent hit a rate limit 6 Dec — rerun).
 
 ## Log
 - 6 Dec: plan restructured product by product; team model + 0.14/0.15 added; AK switched to autonomous build.
 - 6 Dec: 1.6–1.17 built; 101 tests (trip journey: book, confirm, assign, driver card, tracking, arrived, waiting, complete, cancel, access).
+- 6 Dec: CI lockfile fixed (gates were red since 0.15); deploy now waits for the server + prints ECS report. 131 tests + 20 AI tests (need key).
