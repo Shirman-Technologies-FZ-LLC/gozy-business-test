@@ -180,3 +180,11 @@ describe('month end', () => {
     expect(carry).toEqual([{ t: 100 }])
   })
 })
+
+describe('login code limits', () => {
+  it('max 5 codes per 15 minutes per login', async () => {
+    const codes: Array<string | undefined> = []
+    for (let i = 0; i < 6; i++) codes.push((await call('POST', '/api/auth/code', { kind: 'ops', login: 'ops@gozy.test' })).body.testCode)
+    expect(codes.slice(-1)[0]).toBeUndefined()
+  })
+})

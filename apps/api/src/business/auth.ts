@@ -95,6 +95,10 @@ async function findSubject(kind: LoginKind, login: string): Promise<Subject | nu
 export async function requestCode(kind: LoginKind, login: string): Promise<{ sent: boolean; testCode?: string }> {
   const s = await findSubject(kind, login)
   if (!s) { trace.event({ stage: 'net', name: 'login_code_unknown', ok: false, payload: { kind } }); return { sent: true } }   // same answer: no account probing
+  // max 5 codes per 15 min per login: with 3 tries per code, guessing is never practical
+  const recent = Number(rowsOf(await db.execute(sql`select count(*)::int as n from login_codes
+    where kind = ${kind} and subject_id = ${s.id}::uuid and created_at > now() - interval '15 minutes'`))[0]?.n ?? 0)
+  if (recent >= 5) { trace.event({ stage: 'net', name: 'login_code_limit', ok: false, payload: { kind } }); return { sent: true } }
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
   await db.execute(sql`insert into login_codes (kind, subject_id, code_hash, expires_at)
     values (${kind}, ${s.id}::uuid, ${hashCode(s.id, code)}, now() + make_interval(mins => ${CODE_MIN}))`)
