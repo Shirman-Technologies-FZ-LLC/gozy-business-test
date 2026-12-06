@@ -20,6 +20,7 @@ import { TripDraft, quote, createTrip, pickupInstant, upcomingTrips, tripByRef, 
 import { checkAccess } from './accessCheck'
 import { assignTrip, ASSIGN_AHEAD_MIN } from './dispatch'
 import { findColleague } from './people'
+import { createRoutine, generateRoutineTrips, daysLabel, myRoutines, endRoutine, RT } from './routines'
 import { BT, whenLabel, clock, trackUrl } from './texts'
 import { ensureTripMessages } from './tripMessages'
 
@@ -31,6 +32,7 @@ interface DraftData extends TripDraft {
   forUserId?: string | null          // booking for a colleague
   forName?: string | null
   editing?: { id: string; ref: string } | null   // changing a booked trip
+  routineDays?: number[] | null      // building a routine
 }
 type Step = 'collect' | 'confirm' | 'cancel_confirm'
 interface Draft { data: DraftData; step: Step }
@@ -83,6 +85,7 @@ async function onButton(phone: string, u: BusinessUser, d: Draft, id: string) {
   if (id === BTN.change) { d.step = 'collect'; return reply(phone, d, BT.editHint) }
   if (id === BTN.drop) { if (d.step === 'confirm') { Object.assign(d, clearTrip(d)); return reply(phone, d, BT.notBooked) } return }
   if (id.startsWith(BTN.cancelYes)) return d.step === 'cancel_confirm' ? doCancel(phone, u, d) : undefined
+  if (id.startsWith('rt_')) return onDayCard(phone, u, d, id)
   if (id === BTN.cancelNo) { if (d.step === 'cancel_confirm') { d.data.pendingCancel = null; d.step = 'collect'; return reply(phone, d, 'OK, the trip stays as it is ✅') } return }
 }
 
@@ -118,6 +121,8 @@ async function onText(phone: string, u: BusinessUser, d: Draft, text: string) {
     case 'cancel': return askCancel(phone, u, d, r.booking_ref ?? null)
     case 'status': return status(phone, u, d, r.booking_ref ?? null)
     case 'my_trips': return listTrips(phone, u, d)
+    case 'my_routines': return listRoutines(phone, u, d)
+    case 'stop_routine': return stopRoutine(phone, u, d, r.routine_code ?? null)
     case 'change': {
       if (!r.booking_ref && (d.step === 'confirm' || hasAny(d.data)) && !d.data.editing) return applyBooking(phone, u, d, r)
       const t = await pickTrip(u, r.booking_ref ?? null)
@@ -177,6 +182,10 @@ async function applyBooking(phone: string, u: BusinessUser, d: Draft, r: Reading
     if (f.user.status !== 'active') return reply(phone, d, BT.personNotActive(f.user.fullName))
     if (f.user.id !== u.userId) { d.data.forUserId = f.user.id; d.data.forName = f.user.fullName }
   }
+  if (r.routine_days?.length && !d.data.editing) {
+    if (u.access && !u.access.routines) return reply(phone, d, BT.noRoutineAccess)
+    d.data.routineDays = [...new Set(r.routine_days.filter(x => x >= 1 && x <= 7))].sort()
+  }
   if (r.when) d.data.when = r.when
   if (r.vehicle) d.data.vehicle = r.vehicle
   if (r.flight_no) d.data.flightNo = r.flight_no
@@ -189,15 +198,23 @@ async function next(phone: string, u: BusinessUser, d: Draft) {
   const x = d.data
   if (!x.pickup) return reply(phone, d, BT.askPickup)
   if (!x.dropoff) return reply(phone, d, BT.askDropoff)
-  if (!x.when) return reply(phone, d, BT.askWhen)
+  if (!x.when) return reply(phone, d, x.routineDays?.length ? BT.routineNeedsTime : BT.askWhen)
+  if (x.routineDays?.length && x.when === 'now') { x.when = null; return reply(phone, d, BT.routineNeedsTime) }
   const at = pickupInstant(x.when)
   if (!at) { x.when = null; return reply(phone, d, BT.askWhen) }
-  if (x.when !== 'now' && at.getTime() < Date.now() - 2 * 60_000) { x.when = null; return reply(phone, d, BT.pastTime) }
+  if (x.when !== 'now' && at.getTime() < Date.now() - 2 * 60_000 && !x.routineDays?.length) { x.when = null; return reply(phone, d, BT.pastTime) }
 
   const vehicle = await vehicleFor(u, x)
   const denied = await accessDenied(u, x, at, vehicle)
   if (denied) return reply(phone, d, denied)
   d.step = 'confirm'
+  if (x.routineDays?.length) {
+    const rAccess = await checkAccess(x.forUserId ?? u.userId, { routine: true })
+    if (!rAccess.allowed) { d.step = 'collect'; return reply(phone, d, rAccess.reason ?? BT.noRoutineAccess) }
+    return buttons(phone, d, BT.routineCard({ days: daysLabel(x.routineDays), time: clock(at), from: x.pickup.label, to: x.dropoff.label,
+      car: vehicle === 'executive' ? 'Executive car' : 'Team car', forName: x.forName }),
+      [{ id: BTN.confirm, title: 'Confirm' }, { id: BTN.change, title: 'Change' }, { id: BTN.drop, title: 'Cancel' }])
+  }
   const card = BT.confirmCard({
     when: x.when === 'now' ? 'Now' : whenLabel(at), from: x.pickup.label, to: x.dropoff.label, stops: (x.stops ?? []).map(s => s.label),
     car: vehicle === 'executive' ? 'Executive car' : 'Team car', note: x.note, flight: x.flightNo, forName: x.forName, change: x.editing?.ref ?? null,
@@ -242,6 +259,17 @@ async function book(phone: string, u: BusinessUser, d: Draft) {
   // check again at the moment of booking (the card may be old)
   const denied = await accessDenied(u, x, at, vehicle)
   if (denied) { d.step = 'collect'; return reply(phone, d, denied) }
+  if (x.routineDays?.length) {
+    const hhmm = clock(at)
+    const t24 = new Date(at.getTime() + DUBAI_OFFSET_MS).toISOString().slice(11, 16)
+    const rt = await createRoutine({ companyId: u.company.id, userId: x.forUserId ?? u.userId, bookedBy: u.userId, days: x.routineDays, time: t24,
+                                     pickup: x.pickup, dropoff: x.dropoff, vehicle })
+    const days = daysLabel(x.routineDays)
+    Object.assign(d, clearTrip(d))
+    await reply(phone, d, BT.routineSet(rt.code, days, hhmm))
+    await generateRoutineTrips()
+    return
+  }
   const q = await quote(x)
   if (x.editing) {
     const ch = await changeTrip(x.editing.id, x, vehicle, q)
@@ -330,6 +358,35 @@ async function listTrips(phone: string, u: BusinessUser, d: Draft, head?: string
   return reply(phone, d, (head ? head + '\n\n' : '') + BT.tripsList(lines))
 }
 
+
+// ── routines ─────────────────────────────────────────────────
+async function listRoutines(phone: string, u: BusinessUser, d: Draft) {
+  const list = await myRoutines(u.userId)
+  if (!list.length) return reply(phone, d, BT.noRoutines)
+  return reply(phone, d, BT.routinesList(list.map(r => `*${r.code}* · ${daysLabel(r.days)} · ${clock(new Date(Date.UTC(2026, 0, 1, ...String(r.hhmm).split(':').map(Number) as [number, number]) - DUBAI_OFFSET_MS))}\n${r.from_label} → ${r.to_label}`)))
+}
+async function stopRoutine(phone: string, u: BusinessUser, d: Draft, code: string | null) {
+  const list = await myRoutines(u.userId)
+  const r = code ? list.find(x => x.code === code.toUpperCase()) : list.length === 1 ? list[0] : null
+  if (!r) return reply(phone, d, list.length ? BT.whichRoutine : BT.noRoutines)
+  const n = await endRoutine(r.id)
+  return reply(phone, d, BT.routineStopped(r.code, n))
+}
+async function onDayCard(phone: string, u: BusinessUser, d: Draft, id: string) {
+  const [kind, bookingId] = id.split(':')
+  const t = bookingId ? await tripById(bookingId) : null
+  if (!t || (t.userId !== u.userId && !(await bookedBy(t.id, u.userId)))) return
+  if (kind === RT.ok) return reply(phone, d, BT.dayOk)
+  if (['cancelled', 'completed'].includes(t.status)) return reply(phone, d, BT.cancelled(t.ref))
+  if (kind === RT.skip) { await cancelTrip(t.id, 'user'); return reply(phone, d, BT.daySkipped(t.ref)) }
+  if (kind === RT.change) {
+    const loaded = await draftOfTrip(t.id)
+    if (!loaded) return
+    d.data = { history: d.data.history, ...loaded.draft, when: null, editing: { id: t.id, ref: t.ref }, forUserId: loaded.forUserId, forName: loaded.forName }
+    d.step = 'collect'
+    return reply(phone, d, BT.dayChange(t.ref))
+  }
+}
 
 // keep for tests
 export const _test = { loadDraft, chooseVehicle, clock, parseDubai, DUBAI_OFFSET_MS }

@@ -12,7 +12,7 @@ import { trace } from '../trace'
 import { findBusinessUser, notServedReply } from './whoIsWriting'
 import { handleBusinessInbound, Inbound } from './handler'
 
-const OWN_BUTTON = /^(bk_|bc_)/
+const OWN_BUTTON = /^(bk_|bc_|rt_)/
 const MEDIA_TEXT = 'I can read text, voice notes and location pins 🙂 Please write where and when you want to go.'
 
 export async function toInbound(message: any, transcribe?: (id: string, mime: string) => Promise<string | null>): Promise<Inbound | null> {

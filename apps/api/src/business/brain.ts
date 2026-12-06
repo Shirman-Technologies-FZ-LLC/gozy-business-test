@@ -13,7 +13,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { trace } from '../trace'
 import { withModelSwitch, BASE_MODEL } from '../ai/model'
 
-export type Intent = 'book' | 'change' | 'cancel' | 'status' | 'my_trips' | 'yes' | 'no' | 'help' | 'other'
+export type Intent = 'book' | 'change' | 'cancel' | 'status' | 'my_trips' | 'my_routines' | 'stop_routine' | 'yes' | 'no' | 'help' | 'other'
 
 export interface Reading {
   intent: Intent
@@ -28,6 +28,9 @@ export interface Reading {
   note?: string | null
   /** a colleague the trip is for ("book for Ravi") */
   for_person?: string | null
+  /** a repeating trip: weekdays 1 = Mon … 7 = Sun */
+  routine_days?: number[] | null
+  routine_code?: string | null
   reply?: string | null
 }
 
@@ -47,8 +50,8 @@ const TOOL: Anthropic.Tool = {
   input_schema: {
     type: 'object',
     properties: {
-      intent: { type: 'string', enum: ['book', 'change', 'cancel', 'status', 'my_trips', 'yes', 'no', 'help', 'other'],
-        description: 'book = a new trip or details for the trip being built · change = change an existing booked trip · cancel = cancel a trip (or stop the one being built) · status = where is my car / driver · my_trips = list upcoming trips · yes / no = answer to Gozy\'s last question · help = how Gozy works · other = anything else' },
+      intent: { type: 'string', enum: ['book', 'change', 'cancel', 'status', 'my_trips', 'my_routines', 'stop_routine', 'yes', 'no', 'help', 'other'],
+        description: 'book = a new trip or details for the trip being built · change = change an existing booked trip · cancel = cancel a trip (or stop the one being built) · status = where is my car / driver · my_trips = list upcoming trips · my_routines = list repeating trips · stop_routine = stop a repeating trip · yes / no = answer to Gozy\'s last question · help = how Gozy works · other = anything else' },
       pickup: { type: 'string', description: 'pickup place exactly as the user named it ("office", "home", "Dubai Mall", "DXB T3")' },
       dropoff: { type: 'string', description: 'destination exactly as the user named it' },
       stops: { type: 'array', items: { type: 'string' }, description: 'stops on the way, in order' },
@@ -57,6 +60,8 @@ const TOOL: Anthropic.Tool = {
       flight_no: { type: 'string', description: 'flight number for an airport pickup, e.g. EK203' },
       booking_ref: { type: 'string', description: 'trip code the user mentioned (A1234, S1234-02, RS1234-01)' },
       note: { type: 'string', description: 'a note for the driver ("2 bags", "gate 4")' },
+      routine_days: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 7 }, description: 'ONLY for a repeating trip ("every weekday", "Mon and Wed", "every day"): weekdays 1 = Monday … 7 = Sunday. "weekdays" = 1-5. Put the time in "when" (the first trip).' },
+      routine_code: { type: 'string', description: 'routine code the user mentioned (RS1234)' },
       for_person: { type: 'string', description: 'ONLY when the trip is for someone else ("book a car for Ravi", "for my colleague Maria Santos"): their name as written. Not for "me".' },
       reply: { type: 'string', description: 'ONLY for help / other: a short, polite answer (max 2 sentences). Gozy books company trips on WhatsApp.' },
     },
@@ -119,6 +124,8 @@ const NO = /^(no|nope|not now|stop)\b/i
 
 export function simpleRead(text: string, c: Pick<BrainContext, 'nowDubai'>): Reading {
   const t = text.trim()
+  if (/\b(my routines?)\b/i.test(t)) return { intent: 'my_routines' }
+  if (/\b(stop|end)\b.*\broutine\b/i.test(t)) return { intent: 'stop_routine', routine_code: /\b(RS\d{4})\b/i.exec(t)?.[1]?.toUpperCase() ?? null }
   if (YES.test(t)) return { intent: 'yes' }
   if (NO.test(t)) return { intent: 'no' }
   const ref = /\b(RS\d{4}-\d{2}|S\d{4}-\d{2}|A\d{4,5})\b/i.exec(t)?.[1]?.toUpperCase() ?? null
@@ -142,6 +149,7 @@ export function simpleRead(text: string, c: Pick<BrainContext, 'nowDubai'>): Rea
   if (via) r.stops = [via.trim()]
   r.when = readWhen(t, c.nowDubai)
   if (/\bexecutive\b/i.test(t)) r.vehicle = 'executive'
+  const days = readDays(t); if (days) r.routine_days = days
   const forWho = /\bfor\s+(?:my\s+colleague\s+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/.exec(t)?.[1]
   if (forWho && !/^(Me|Tomorrow|Today)$/.test(forWho)) r.for_person = forWho
   const fl = /\b([A-Z]{2}\d{2,4})\b/.exec(t)?.[1]; if (fl && /flight|land/i.test(t)) r.flight_no = fl
@@ -190,4 +198,14 @@ export function dubaiNow(at: Date = new Date()): string {
 export function dubaiToInstant(s: string): Date | null {
   const d = parseDubai(s)
   return d ? new Date(d.getTime() - DUBAI_OFFSET_MS) : null
+}
+
+const DAYNAMES: Record<string, number> = { mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, sun: 7 }
+/** "every weekday" → [1..5] · "every day" → [1..7] · "every Monday and Wednesday" → [1, 3] */
+export function readDays(t: string): number[] | null {
+  if (!/\b(every|each|daily|weekdays?)\b/i.test(t)) return null
+  if (/\b(weekdays?|working days|mon(day)?\s*(-|to|–)\s*fri(day)?)\b/i.test(t)) return [1, 2, 3, 4, 5]
+  if (/\b(every\s*day|daily)\b/i.test(t)) return [1, 2, 3, 4, 5, 6, 7]
+  const found = [...t.toLowerCase().matchAll(/\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b/g)].map(m => DAYNAMES[m[1]])
+  return found.length ? [...new Set(found)].sort() : null
 }

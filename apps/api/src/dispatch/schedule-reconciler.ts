@@ -218,6 +218,7 @@ async function watchdog(): Promise<void> {
     select booking_ref, scheduled_for
     from bookings
     where group_ref is not null and driver_id is null
+      and company_id is null                       -- Gozy Business routines: business/tripMessages.ts tells ops
       and status not in ('cancelled','completed')
       and scheduled_for < now() + (${NEAR_TERM_UNASSIGNED_MIN} || ' minutes')::interval
       and scheduled_for > now()

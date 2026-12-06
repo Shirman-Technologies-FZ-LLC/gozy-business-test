@@ -253,3 +253,48 @@ describe('book for a colleague (B3.9) and change a booked trip', () => {
     expect((await last(owner)).text).toMatch(/can't be changed now/)
   })
 })
+
+describe('routines (B3.10)', () => {
+  it('"every weekday at 8am from the office to Dubai Mall" → routine card → RS####, trips 7 days ahead coded RS####-NN', async () => {
+    await say(MARIA, 'every weekday at 8am from the office to Dubai Mall')
+    const card = await last(MARIA)
+    expect(card.text).toMatch(/Please confirm your routine/); expect(card.text).toMatch(/Mon–Fri · 8:00 AM/)
+    await tap(MARIA, 'bk_confirm')
+    const set = (await last(MARIA)).text
+    const code = /Routine \*(RS\d{4})\*/.exec(set)![1]
+    const trips = await pg`select booking_ref, scheduled_for from bookings where group_ref = ${code} order by scheduled_for`
+    expect(trips.length).toBeGreaterThanOrEqual(4); expect(trips.length).toBeLessThanOrEqual(6)
+    expect(trips.map(t => t.booking_ref)).toEqual(trips.map((_, i) => `${code}-${String(i + 1).padStart(2, '0')}`))
+    for (const t of trips) {
+      const dub = new Date(new Date(t.scheduled_for).getTime() + 4 * 3600_000)
+      expect(dub.getUTCHours()).toBe(8); expect([0, 6]).not.toContain(dub.getUTCDay())
+    }
+    const rt = await import('../src/business/routines')
+    expect(await rt.generateRoutineTrips()).toBe(0)                 // safe to run again
+  })
+  it('day card at 8 PM: Skip tomorrow cancels only that trip; the day is never made again', async () => {
+    const rt = await import('../src/business/routines')
+    const code = (await pg`select code from business_routines order by created_at desc limit 1`)[0].code
+    const first = (await pg`select id, booking_ref, scheduled_for from bookings where group_ref = ${code} order by scheduled_for limit 1`)[0]
+    const eveningBefore = new Date(new Date(first.scheduled_for).getTime() + 4 * 3600_000)
+    eveningBefore.setUTCDate(eveningBefore.getUTCDate() - 1); eveningBefore.setUTCHours(20, 30, 0, 0)
+    const when = new Date(eveningBefore.getTime() - 4 * 3600_000)
+    expect(await rt.sendDayCards(when)).toBeGreaterThanOrEqual(1)
+    expect(await rt.sendDayCards(when)).toBe(0)
+    const card = (await sentTo(MARIA)).filter(m => m.text.includes(first.booking_ref) && m.text.startsWith('🗓')).pop()!
+    expect(card.buttons).toEqual(['OK', 'Change time', 'Skip tomorrow'])
+    await tap(MARIA, `rt_skip:${first.id}`)
+    expect((await last(MARIA)).text).toBe(`Tomorrow's trip ${first.booking_ref} is cancelled. The routine goes on as usual.`)
+    expect((await pg`select status from bookings where id = ${first.id}`)[0].status).toBe('cancelled')
+    await rt.generateRoutineTrips()
+    expect((await pg`select count(*)::int as n from bookings where group_ref = ${code} and status <> 'cancelled' and scheduled_for::date = ${first.scheduled_for}::date`)[0].n).toBe(0)
+  })
+  it('my routines, stop routine → future trips cancelled for free', async () => {
+    await say(MARIA, 'my routines')
+    expect((await last(MARIA)).text).toMatch(/Your routines:/)
+    const code = (await pg`select code from business_routines order by created_at desc limit 1`)[0].code
+    await say(MARIA, `stop routine ${code}`)
+    expect((await last(MARIA)).text).toMatch(new RegExp(`Routine ${code} is stopped\\. \\d+ booked trips? (was|were) cancelled \\(free\\)\\.`))
+    expect((await pg`select count(*)::int as n from bookings where group_ref = ${code} and status not in ('cancelled')`)[0].n).toBe(0)
+  })
+})

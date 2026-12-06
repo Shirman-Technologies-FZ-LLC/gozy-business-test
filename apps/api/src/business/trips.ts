@@ -53,9 +53,11 @@ export async function createTrip(x: {
   companyId: string; userId: string; bookedByUserId: string; draft: TripDraft; vehicleType: 'team' | 'executive'; quote: Quote
   /** an order for someone else → one task (T-12345) that holds the trip */
   taskTitle?: string | null
+  /** routine trips: fixed time, code RS####-NN, group RS#### */
+  at?: Date; ref?: string; groupRef?: string
 }): Promise<CreatedTrip> {
   const d = x.draft
-  const at = pickupInstant(d.when) ?? new Date()
+  const at = x.at ?? pickupInstant(d.when) ?? new Date()
   const wp = [
     { ...wpOf(d.pickup!), type: 'pickup' },
     ...(d.stops ?? []).map(s => ({ ...wpOf(s), type: 'stop' })),
@@ -72,8 +74,9 @@ export async function createTrip(x: {
     returning id`))
   const id = String(rows[0].id)
   // B2C code rule A####. The Supabase trigger may have set it already — keep that one.
-  const ref = String(rowsOf(await db.execute(sql`
-    update bookings set booking_ref = coalesce(booking_ref, business_next_booking_ref()) where id = ${id}::uuid returning booking_ref`))[0].booking_ref)
+  const ref = String(rowsOf(await db.execute(x.ref
+    ? sql`update bookings set booking_ref = ${x.ref}, group_ref = ${x.groupRef ?? null} where id = ${id}::uuid returning booking_ref`
+    : sql`update bookings set booking_ref = coalesce(booking_ref, business_next_booking_ref()) where id = ${id}::uuid returning booking_ref`))[0].booking_ref)
   if (x.taskTitle) {
     await db.execute(sql`with t as (insert into tasks (company_id, requested_by_user_id, channel, title, status)
       values (${x.companyId}::uuid, ${x.bookedByUserId}::uuid, 'whatsapp', ${x.taskTitle}, 'confirmed') returning id)

@@ -156,11 +156,19 @@ export async function businessTick(now = new Date()): Promise<void> {
   // 5 waiting charges
   try { await chargeWaiting(now) } catch (e: any) { console.warn('[business] waiting charges failed', e?.message) }
 
-  // 6 month end (invoices + carry-over), once a month
+  // 6 routines: trips 7 days ahead + day cards at 8 PM
+  try {
+    const r = await import('./routines')
+    if (now.getTime() - lastRoutineRun > 10 * 60_000) { lastRoutineRun = now.getTime(); await r.generateRoutineTrips(now) }
+    await r.sendDayCards(now)
+  } catch (e: any) { console.warn('[business] routines failed', e?.message) }
+
+  // 7 month end (invoices + carry-over), once a month
   try { await (await import('./invoices')).monthEndIfDue(now) } catch (e: any) { console.warn('[business] month end failed', e?.message) }
 }
 
 let started = false
+let lastRoutineRun = 0
 export function registerBusinessTick(): void {
   if (started || (process.env.BUSINESS_TICK ?? 'on').toLowerCase() === 'off') return
   started = true
