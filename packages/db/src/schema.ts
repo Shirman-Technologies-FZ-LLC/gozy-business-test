@@ -726,6 +726,7 @@ export const users = pgTable('users', {
   invited_via:    text('invited_via'),                         // list / qr / trip
   invited_by_user_id:     uuid('invited_by_user_id').references((): AnyPgColumn => users.id),
   activated_at:   timestamp('activated_at', { withTimezone: true }),
+  login_id:       uuid('login_id').unique(),                    // Supabase Auth user → portal login (1.6)
   created_at:     timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updated_at:     timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 })
