@@ -4,7 +4,7 @@ Each task: Claude designs (short, visual) → AK confirms → Claude builds → 
 Base = the Gozy B2C product (AI brain, rendered cards, tracking, driver app, Command Center), adapted — not rebuilt.
 Kept from 6 Dec: database, activation, access check, B4 rules + ledger + month end, CI gates. Replaced: Business WhatsApp
 handler, driver-app-business/, business-command-center/, portal/ (to be removed when their replacements land).
-Task 0.1 (keep / replace) confirmed by AK 20 Dec. 0.2 accepted 20 Dec (TEST copy fix: main-driver default dropped). Next: 0.3 design.
+Task 0.1 (keep / replace) confirmed by AK 20 Dec. 0.2 accepted. 0.3 built 20 Dec (+ 2 live fixes: no time → ask; search places not on the list). AK: keep building, he tests all bugs at the end. Next: 0.4.
 
 # Gozy Business — build progress log (read this first in every session)
 
