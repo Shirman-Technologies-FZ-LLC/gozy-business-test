@@ -1,0 +1,24 @@
+name: TEST server logs (read only)
+on:
+  workflow_dispatch:
+    inputs:
+      minutes: { description: 'How many minutes back', default: '30' }
+      pattern: { description: 'CloudWatch filter pattern', default: '' }
+permissions: { contents: read }
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    env: { AWS_REGION: eu-central-1 }
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-central-1
+      - name: Recent server log lines
+        run: |
+          LG=$(aws ecs describe-task-definition --task-definition gozy-business-api-test --query 'taskDefinition.containerDefinitions[0].logConfiguration.options."awslogs-group"' --output text)
+          echo "log group: $LG"
+          aws logs filter-log-events --log-group-name "$LG" --start-time $(( ($(date +%s) - ${{ inputs.minutes }} * 60) * 1000 )) \
+            ${{ inputs.pattern != '' && format('--filter-pattern ''{0}''', inputs.pattern) || '' }} \
+            --query 'events[-150:].message' --output text | tr '\t' '\n' | cut -c1-300 | tail -150
