@@ -35,7 +35,9 @@ import { registerWebRoutes, isWebActivation, handleWebActivation, maskCode } fro
 import { isBusinessActivation, handleBusinessActivation } from './business/activation'   // Gozy Business 1.3
 import { registerPortalPeopleRoutes } from './business/portalPeople'                     // Gozy Business 1.5
 import { runBusinessMigrations, lastMigrationRun } from './business/migrate'                                // Gozy Business: DB changes applied on start
-import { routeBusinessMessage } from './business/inbound'                                    // Gozy Business 1.9: every company user → Business engine
+import { findBusinessUser, notServedReply } from './business/whoIsWriting'                  // Gozy Business 0.2: who is writing
+import { sendText as sendBusinessText } from './tripChat/send'
+import { ensureEngineRecord } from './business/engineRecord'                                 // Gozy Business 0.2: company user ↔ Gozy brain
 import { registerBusinessTick } from './business/tripMessages'                               // Gozy Business 1.16: assign · acknowledge · messages · waiting
 import { registerAuthRoutes } from './business/auth'                                        // Gozy Business: login by code (portal · Command Center · driver app)
 import { registerDriverRoutes } from './business/driverApi'                                 // Gozy Business step 2: driver app API
@@ -264,13 +266,21 @@ app.post('/api/whatsapp/inbound', async (c) => {
       return c.json({ status: 'ok_business_activation', message_id: msgId }, 200)
     }
 
-    // ── Gozy Business 1.9: every other message from a company user (or an unknown number) → Business engine ──
-    // Business-only server (BUSINESS_ONLY, default on): B2C flows below are never used here.
+    // ── Gozy Business 0.2: who is writing? ──
+    //   active company user → link to the Gozy brain, then the normal Gozy flow below (cards, tracking, trip chat …)
+    //   anyone else (unknown, not activated, blocked, company paused) → one fixed Business reply
     if ((process.env.BUSINESS_ONLY ?? 'on').toLowerCase() !== 'off') {
-      if (isDuplicate(msgId)) { trace.event({ stage: 'inbound', name: 'duplicate', ok: false }); return c.json({ status: 'duplicate' }, 200) }
-      markProcessed(msgId)
-      processInBackground(from, async () => { await routeBusinessMessage(from, message) })
-      return c.json({ status: 'ok_business', message_id: msgId }, 200)
+      const bizUser = await findBusinessUser(from)
+      const notYet = notServedReply(bizUser)
+      if (notYet) {
+        if (isDuplicate(msgId)) { trace.event({ stage: 'inbound', name: 'duplicate', ok: false }); return c.json({ status: 'duplicate' }, 200) }
+        markProcessed(msgId)
+        trace.event({ stage: 'net', name: bizUser ? 'business_not_served' : 'business_unknown', payload: bizUser ? { user: bizUser.gozyId, status: bizUser.status } : null })
+        processInBackground(from, async () => { await sendBusinessText(from, notYet) })
+        return c.json({ status: 'ok_business', message_id: msgId }, 200)
+      }
+      await ensureEngineRecord(bizUser!, from)
+      trace.event({ stage: 'net', name: 'business_user', payload: { user: bizUser!.gozyId, company: bizUser!.company.accountId, role: bizUser!.role } })
     }
 
   // ── B2: commute setup taps (cm_…) ──
@@ -806,7 +816,7 @@ if (JOURNEY_CHANGES_ENABLED) setInterval(() => { void journeyTick() }, 10_000).u
 startSilenceWatch((p, r, d) => sendOpsAlert(p, r, d).then(() => {}))   // 15 Oct (tracking step 4): a ride whose phone is quiet 2 min → ops told
 // Gozy Business: apply pending database changes (sql/business) right after start. Never blocks or crashes start-up.
 void runBusinessMigrations().catch((e: any) => console.error('[migrate] crashed:', e?.message))
-registerBusinessTick()
+// registerBusinessTick() — 6 Dec Business dispatch/messages switched off (plan v2: the Gozy engine runs trips; Business dispatch = task 1.8)
 
 serve({ fetch: app.fetch, port: PORT }, () => {
   console.log(`🚗 Gozy API running on port ${PORT}`)

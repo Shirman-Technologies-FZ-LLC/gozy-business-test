@@ -1,4 +1,5 @@
 import { db } from '@gozy/db'
+import { isCompanyUser } from './business/engineRecord'                 // Gozy Business 0.2
 import { subscribers, bookings, stops, drivers, ride_resets, subscriber_places, incidents } from '@gozy/db/schema'
 import { eq, and, sql } from 'drizzle-orm'
 import { sendWhatsAppMessage } from './whatsapp'
@@ -1927,6 +1928,8 @@ export async function checkPlanAllows(
 ): Promise<PlanBlock | null> {
   const name = callName(sub.name, sub.title)   // 'Mr Alishir' (AK, 11 Oct)
   const status = (sub.status ?? '').toLowerCase()
+  // Gozy Business (B5 TB-04): a company user is never refused for tokens, km or package — access rules apply instead.
+  if (await isCompanyUser(sub.id)) return null
 
   if (status === 'suspended') {
     return { reason: 'suspended', message: `${name}, your gozy account is on hold at the moment, so I can't book this ride. Message us and we'll sort it out for you right away. 🙏` }

@@ -4,7 +4,7 @@ Each task: Claude designs (short, visual) → AK confirms → Claude builds → 
 Base = the Gozy B2C product (AI brain, rendered cards, tracking, driver app, Command Center), adapted — not rebuilt.
 Kept from 6 Dec: database, activation, access check, B4 rules + ledger + month end, CI gates. Replaced: Business WhatsApp
 handler, driver-app-business/, business-command-center/, portal/ (to be removed when their replacements land).
-Task 0.1 (keep / replace) confirmed by AK 20 Dec. Next: 0.2 design.
+Task 0.1 (keep / replace) confirmed by AK 20 Dec. 0.2 confirmed (hidden link record, same id as the user) and built 20 Dec — waiting for AK's check.
 
 # Gozy Business — build progress log (read this first in every session)
 

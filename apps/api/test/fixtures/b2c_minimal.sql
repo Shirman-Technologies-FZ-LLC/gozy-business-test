@@ -33,3 +33,7 @@ create table if not exists public.driver_locations (id bigserial primary key, dr
   lng numeric(10,7) not null, speed_kmh numeric(5,1), heading int, recorded_at timestamp not null, received_at timestamp default now());
 alter table public.bookings add column if not exists balance_deducted_at timestamptz;
 alter table public.bookings add column if not exists cascade_queued_at timestamptz;
+alter table public.subscribers add column if not exists status text default 'pending_payment';
+alter table public.subscribers add column if not exists any_day_rides boolean not null default false;
+alter table public.subscribers add column if not exists member_ref text;
+alter table public.subscribers add column if not exists gozy_account text;
