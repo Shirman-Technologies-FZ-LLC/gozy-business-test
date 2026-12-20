@@ -159,7 +159,7 @@ function buildRoutineCardAt(m: RoutineCardModel, width: number, minH: number): s
     head += `<text x="${PAD}" y="${titleTop + 70}" font-family=${JSON.stringify(F.display)} font-size="50" font-weight="800" letter-spacing="-0.5" fill="${C.ink}">${esc(m.weekLabel)}</text>`;
   }
   const headerBottom = (idl ? 188 + ID_STRIP_H * K : 196) + (m.weekLabel ? 70 : 0);
-  head += `<line x1="${PAD}" y1="${headerBottom}" x2="${width - PAD}" y2="${headerBottom}" stroke="${C.line ?? '#E7ECEA'}" stroke-width="2"/>`;
+  head += `<line x1="${PAD}" y1="${headerBottom}" x2="${width - PAD}" y2="${headerBottom}" stroke="#E7ECEA" stroke-width="2"/>`;
 
   // ---------- BODY ----------
   let body = '';
