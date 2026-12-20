@@ -1,5 +1,6 @@
 import { db } from '@gozy/db'
 import { isCompanyUser } from './business/engineRecord'                 // Gozy Business 0.2
+import { businessAccessBlock } from './business/accessGate'               // Gozy Business 0.3
 import { subscribers, bookings, stops, drivers, ride_resets, subscriber_places, incidents } from '@gozy/db/schema'
 import { eq, and, sql } from 'drizzle-orm'
 import { sendWhatsAppMessage } from './whatsapp'
@@ -2219,6 +2220,22 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
             instruction: `The ride was NOT booked. Tell the subscriber EXACTLY this, in their language, and nothing more: "${planBlock.message}"`,
           })
         }
+        // Gozy Business 0.3 — access checked again right before the trip is written (card may be old)
+        {
+          const pk = structuredWaypoints.find(w => w.type === 'pickup') as any
+          const dr = structuredWaypoints.find(w => w.type === 'destination') as any
+          const accessBk = await businessAccessBlock(input.subscriber_id, {
+            pickupAt: scheduledFor,
+            pickup: pk ? { lat: pk.lat, lng: pk.lng, address: pk.address } : undefined,
+            dropoff: dr ? { lat: dr.lat, lng: dr.lng, address: dr.address } : undefined,
+          })
+          if (accessBk) {
+            return JSON.stringify({
+              error: `NOT_BOOKED — ${accessBk.reason}`, blocked: true, customer_message: accessBk.message,
+              instruction: `The trip was NOT booked. Tell the user EXACTLY this, in their language, and nothing more: "${accessBk.message}"`,
+            })
+          }
+        }
 
         // Allowed — now consume the one-use address cache (prevents replay).
         if (cacheToConsume) await deleteResolution(cacheToConsume)
@@ -3069,6 +3086,18 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
             customer_message: preBlock.message,
             customer_button: preBlock.button ? TOPUP_BUTTON : undefined,
             instruction: `Do NOT send a card and do NOT book. Tell the subscriber EXACTLY this, in their language, and nothing more: "${preBlock.message}"`,
+          })
+        }
+        // Gozy Business 0.3 — the Admin's access settings, checked by code before any card (PA-06)
+        const accessPre = await businessAccessBlock(input.subscriber_id, {
+          pickupAt: scheduledFor,
+          pickup: { lat: cached[0]?.lat, lng: cached[0]?.lng, address: cached[0]?.resolved },
+          dropoff: { lat: cached[cached.length - 1]?.lat, lng: cached[cached.length - 1]?.lng, address: cached[cached.length - 1]?.resolved },
+        })
+        if (accessPre) {
+          return JSON.stringify({
+            blocked: true, reason: accessPre.reason, customer_message: accessPre.message,
+            instruction: `Do NOT send a card and do NOT book. Tell the user EXACTLY this, in their language, and nothing more: "${accessPre.message}"`,
           })
         }
 

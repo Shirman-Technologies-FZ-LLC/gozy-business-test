@@ -15,6 +15,7 @@ import { cardOpenRecently, openCardIsCommute, openScheduleCard, describeCard, re
 import { sendConfirmedCard } from '../confirmedCard'
 import type { AIAdapter } from './types'
 import { callName } from '../callName'   // title + first name (11 Oct)
+import { businessContextFor } from '../business/brainContext'   // Gozy Business 0.3
 import { entranceTurn } from '../entranceChoice'   // fix 3 F3
 import { latestCustomerPoint, metersBetween, offeredLists, chosenText, addOfferedPick } from '../addressCheck'   // address fix A12 guard (13 Oct) · fix 2 #7
 import { loadState as loadCommuteState, missingPlaces as commuteMissing, currentRidesText as commuteRidesText } from '../commute/plan'   // B2 commute setup · ONE FORM
@@ -358,7 +359,12 @@ export class ClaudeAdapter implements AIAdapter {
       { type: 'text', text: sysStatic, cache_control: { type: 'ephemeral' } },
       { type: 'text', text: systemWithContext },
     ])
-    if (sub) {
+    // Gozy Business 0.3: a company user gets the Business context instead of the B2C subscriber blocks
+    const _bizContext = sub ? await businessContextFor(sub.id) : null
+    if (sub && _bizContext) {
+      systemWithContext += _bizContext
+    }
+    if (sub && !_bizContext) {
       systemWithContext += `\n\nCURRENT SUBSCRIBER:
 - Name: ${sub.name}
 - Call them: ${callName(sub.name, sub.title)}   ← always address the customer exactly like this (title + first name). Never the title alone.
