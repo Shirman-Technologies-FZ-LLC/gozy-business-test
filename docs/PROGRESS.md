@@ -1,3 +1,11 @@
+# MODE (from 20 Dec 2026) — read first
+AK rejected the 6 Dec autonomous build. Plan = docs/Gozy_Business_Build_Plan_v2.xlsx (55 tasks, from B5 PRD v0.2), fixed order.
+Each task: Claude designs (short, visual) → AK confirms → Claude builds → both check on TEST → accepted. No long texts.
+Base = the Gozy B2C product (AI brain, rendered cards, tracking, driver app, Command Center), adapted — not rebuilt.
+Kept from 6 Dec: database, activation, access check, B4 rules + ledger + month end, CI gates. Replaced: Business WhatsApp
+handler, driver-app-business/, business-command-center/, portal/ (to be removed when their replacements land).
+Task 0.1 (keep / replace) confirmed by AK 20 Dec. Next: 0.2 design.
+
 # Gozy Business — build progress log (read this first in every session)
 
 AK's order (6 Dec 2026): build ALL four products (WhatsApp AI + backend, driver app, Command Center,
