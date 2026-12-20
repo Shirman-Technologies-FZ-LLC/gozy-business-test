@@ -24,10 +24,24 @@ export async function ensureEngineRecord(u: BusinessUser, phone: string): Promis
     update subscribers set phone = 'b2c:' || phone where phone = ${digits} and id <> ${u.userId}::uuid returning id`))
   if (moved.length) trace.event({ stage: 'net', name: 'engine_record_phone_moved', payload: { from: moved.map(m => m.id) } })
   await db.execute(sql`
-    insert into subscribers (id, name, phone, status, any_day_rides, member_ref, gozy_account)
-    values (${u.userId}::uuid, ${u.fullName || u.givenName || 'Gozy user'}, ${digits}, 'active', true, ${u.gozyId}, ${u.company.accountId})
+    insert into subscribers (id, name, phone, status, any_day_rides, member_ref, gozy_account, main_driver_id)
+    values (${u.userId}::uuid, ${u.fullName || u.givenName || 'Gozy user'}, ${digits}, 'active', true, ${u.gozyId}, ${u.company.accountId}, null)
     on conflict (id) do update set name = excluded.name, phone = excluded.phone, status = 'active', any_day_rides = true,
                                    member_ref = excluded.member_ref, gozy_account = excluded.gozy_account`)
+}
+
+/** TEST diagnostics (once per start): what the copied database does on customer records. */
+export async function logEngineRecordFacts(): Promise<void> {
+  try {
+    const trg = rowsOf(await db.execute(sql`select tgname, pg_get_triggerdef(t.oid) as def from pg_trigger t
+      where tgrelid = 'public.subscribers'::regclass and not tgisinternal`))
+    const def = rowsOf(await db.execute(sql`select column_default from information_schema.columns
+      where table_schema = 'public' and table_name = 'subscribers' and column_name = 'main_driver_id'`))[0]
+    const orphan = rowsOf(await db.execute(sql`select count(*)::int as n from subscribers s
+      where main_driver_id is not null and not exists (select 1 from drivers d where d.id = s.main_driver_id)`))[0]
+    console.log('[business] subscribers triggers:', JSON.stringify(trg.map(t => String(t.def).slice(0, 220))))
+    console.log('[business] subscribers.main_driver_id default:', def?.column_default ?? 'none', '· dangling links:', orphan?.n)
+  } catch (e: any) { console.warn('[business] engine record facts failed:', e?.message) }
 }
 
 /** Is this brain record a company user? (company rules apply: tokens never block — B5 TB-04) */

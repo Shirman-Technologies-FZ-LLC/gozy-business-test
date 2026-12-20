@@ -37,3 +37,4 @@ alter table public.subscribers add column if not exists status text default 'pen
 alter table public.subscribers add column if not exists any_day_rides boolean not null default false;
 alter table public.subscribers add column if not exists member_ref text;
 alter table public.subscribers add column if not exists gozy_account text;
+alter table public.subscribers add column if not exists main_driver_id uuid references public.drivers(id);

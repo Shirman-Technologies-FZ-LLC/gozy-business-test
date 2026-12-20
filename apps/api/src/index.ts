@@ -37,7 +37,7 @@ import { registerPortalPeopleRoutes } from './business/portalPeople'            
 import { runBusinessMigrations, lastMigrationRun } from './business/migrate'                                // Gozy Business: DB changes applied on start
 import { findBusinessUser, notServedReply } from './business/whoIsWriting'                  // Gozy Business 0.2: who is writing
 import { sendText as sendBusinessText } from './tripChat/send'
-import { ensureEngineRecord } from './business/engineRecord'                                 // Gozy Business 0.2: company user ↔ Gozy brain
+import { ensureEngineRecord, logEngineRecordFacts } from './business/engineRecord'                                 // Gozy Business 0.2: company user ↔ Gozy brain
 import { registerBusinessTick } from './business/tripMessages'                               // Gozy Business 1.16: assign · acknowledge · messages · waiting
 import { registerAuthRoutes } from './business/auth'                                        // Gozy Business: login by code (portal · Command Center · driver app)
 import { registerDriverRoutes } from './business/driverApi'                                 // Gozy Business step 2: driver app API
@@ -279,7 +279,13 @@ app.post('/api/whatsapp/inbound', async (c) => {
         processInBackground(from, async () => { await sendBusinessText(from, notYet) })
         return c.json({ status: 'ok_business', message_id: msgId }, 200)
       }
-      await ensureEngineRecord(bizUser!, from)
+      try { await ensureEngineRecord(bizUser!, from) }
+      catch (e: any) {
+        console.error('[business] engine record failed:', e?.message, e?.detail ?? '')
+        trace.event({ stage: 'error', name: 'engine_record_failed', error: String(e?.message ?? e).slice(0, 300) })
+        processInBackground(from, async () => { await sendBusinessText(from, 'Sorry, something went wrong on my side. Please try again in a minute.') })
+        return c.json({ status: 'engine_record_failed' }, 200)
+      }
       trace.event({ stage: 'net', name: 'business_user', payload: { user: bizUser!.gozyId, company: bizUser!.company.accountId, role: bizUser!.role } })
     }
 
@@ -815,7 +821,7 @@ registerTripChat()         // Build 24a: driver chat relay (every 3 s) — TRIP_
 if (JOURNEY_CHANGES_ENABLED) setInterval(() => { void journeyTick() }, 10_000).unref?.()   // Build 24b: driver told about route changes (retries) + expiry
 startSilenceWatch((p, r, d) => sendOpsAlert(p, r, d).then(() => {}))   // 15 Oct (tracking step 4): a ride whose phone is quiet 2 min → ops told
 // Gozy Business: apply pending database changes (sql/business) right after start. Never blocks or crashes start-up.
-void runBusinessMigrations().catch((e: any) => console.error('[migrate] crashed:', e?.message))
+void runBusinessMigrations().then(() => { if ((process.env.GOZY_ENV ?? '') === 'test') void logEngineRecordFacts() }).catch((e: any) => console.error('[migrate] crashed:', e?.message))
 // registerBusinessTick() — 6 Dec Business dispatch/messages switched off (plan v2: the Gozy engine runs trips; Business dispatch = task 1.8)
 
 serve({ fetch: app.fetch, port: PORT }, () => {
