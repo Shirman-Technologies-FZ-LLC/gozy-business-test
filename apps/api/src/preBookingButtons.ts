@@ -20,7 +20,7 @@ import { db } from '@gozy/db'
 import { subscribers, pending_bookings, bookings } from '@gozy/db/schema'
 import { eq, and, sql } from 'drizzle-orm'
 import { sendWhatsAppMessage } from './whatsapp'
-import { executeTool, checkPlanAllows, cancelRideWithCharge, balanceLine } from './tools'
+import { executeTool, checkPlanAllows, cancelRideWithCharge } from './tools'
 import { sendTopUp } from './tokens'   // Commute B1: [Top up tokens] button
 import { handleMessage } from './ai'
 import { sendConfirmedCard } from './confirmedCard'
@@ -101,9 +101,6 @@ async function sendButtons(to: string, body: string, buttons: Array<{ id: string
   }, 'buttons')
 }
 // ---- helpers ----
-function chargeWords(charge: number): string {
-  return charge === 0 ? 'free' : charge === 0.5 ? '0.5 token' : '1 token'
-}
 
 // Send a line AND keep it in the conversation, so the assistant sees what
 // gozy asked when the customer's answer arrives ("7pm" only makes sense
@@ -351,7 +348,7 @@ async function quoteCancel(subscriberId: string, from: string, bookingId: string
   // so a typed "yes" can only answer THIS card.
   try { await db.execute(sql`update plan_actions set status = 'expired', done_at = now() where subscriber_id = ${subscriberId}::uuid and status = 'quoted'`) }
   catch (e: any) { console.warn('[preBookingButton] could not close plan questions:', e?.message) }
-  let text = `Cancelling now is ${chargeWords(r.charge)} — go ahead?`   // confirmed wording (AK, 28 Oct)
+  let text = 'Cancel this trip?'   // Gozy Business (AK 20 Dec): no charge words; the charge is the admin's (r.charge still rides on the Yes button)
   // Build 24a: while the customer is connected to their driver, a typed "ok"
   // is for the driver, never a cancel. The quote is then answered by the
   // button only — no typed-yes memory, and the text says so.
@@ -397,8 +394,8 @@ async function doCancel(subscriberId: string, from: string, bookingId: string, q
   if (r.already) { await sendWhatsAppMessage(from, 'That trip is already cancelled. ✅'); return }
   // Confirmed wording (AK, 28 Oct) + the balance after the charge.
   noteRealCancel(from)   // P1: the AI guard knows this cancel is real
-  const line = r.charge === 0 ? 'Cancelled. No charge.' : `Cancelled. It was ${chargeWords(r.charge)}.`
-  await sayAndRemember(from, `${line}${await balanceLine(subscriberId)}`)
+  // Gozy Business (AK 20 Dec): no charge or balance words for the user.
+  await sayAndRemember(from, 'Cancelled ✅')
 }
 
 // ── Hotfix 2: a typed answer to an open cancel quote ─────────────────────

@@ -110,7 +110,7 @@ function render(m: PreBookingCardModel, rows: RowCalc[], width: number, minH = 0
     y += r.h;
   });
 
-  const note = `<text x="${PAD}" y="${noteY}" font-family=${JSON.stringify(F.sans)} font-size="40" font-style="italic" fill="${C.mut}">Tap Confirm below to lock your ride.</text>`;
+  const note = `<text x="${PAD}" y="${noteY}" font-family=${JSON.stringify(F.sans)} font-size="40" font-style="italic" fill="${C.mut}">Tap Confirm below to book your trip.</text>`;
   return standardSvg(
     `<rect width="${width}" height="${H}" fill="${C.white}"/>`
     + banner + body + note

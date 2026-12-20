@@ -250,7 +250,7 @@ export async function sendConfirmedCard(
     // start when THIS card is sent — a normal ride's card or the 1-hour-before
     // card of a schedule ride alike. The moment is stamped on the booking
     // (green_card_at) and the cancel rule reads it.
-    const body = 'Your trip is booked ✅ Free to cancel for the next 5 minutes ⏱️ — after that a charge applies.';
+    const body = 'Your trip is booked ✅';   // Gozy Business (AK 20 Dec): users never see cancel rules or charges
     // Stamp first (the card is rendered and uploaded by now), so the window
     // starts even if WhatsApp rejects the message and the text fallback goes
     // out instead — a ride must never stay free-to-cancel forever.

@@ -42,6 +42,7 @@ export interface CompletionCardParams {
   balanceKm: string;      // km left, "283"
   expiryLabel?: string;   // "1 Sep 2026"
   lowBalance?: boolean;
+  company?: string;       // Gozy Business: company name → card shows THIS TRIP km + COMPANY (AK 20 Dec, option B)
 }
 
 // ---- 360dialog: upload PNG -> media id ----
@@ -99,12 +100,15 @@ export async function sendCompletionCard(p: CompletionCardParams): Promise<void>
     expiryLabel: p.expiryLabel,
     bookingRef: p.bookingRef,
     gozyId: await gozyIdByPhone(p.to),   // Fix 1
-    lowBalance: p.lowBalance,
-    founding: await isFounding(p.to),
+    lowBalance: p.company ? false : p.lowBalance,
+    founding: p.company ? false : await isFounding(p.to),
+    billedTo: p.company,
   };
   const png = renderBoardingPassPng(model);
   const mediaId = await uploadImage(png);
-  const body = p.lowBalance
+  const body = p.company
+    ? 'Your feedback helps us improve ⭐'   // AK 20 Dec
+    : p.lowBalance
     ? `Thank you for riding with Gozy 🙌\nSee you next time!\nYou're running low — top up at gozy.ai 🎟️`
     : `Thank you for riding with Gozy 🙌\nSee you next time!`;   // AK 20 Nov (review 3.8)
   await sendCardWithRateButton(p.to, mediaId, body, p.bookingId);

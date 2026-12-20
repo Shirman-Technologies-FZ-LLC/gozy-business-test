@@ -33,6 +33,7 @@ export interface BoardingPassModel {
   gozyId?: string;          // Fix 1: the member's gozy ID next to REF
   lowBalance?: boolean;
   founding?: boolean;       // AK, 1 Nov 2026: gold FOUNDING MEMBER seal (founding members only)
+  billedTo?: string;        // Gozy Business (AK 20 Dec, option B): company name → stub shows THIS TRIP km + COMPANY; no tokens, balance, expiry or seal
 }
 
 const H = 660;
@@ -60,20 +61,20 @@ export function buildBoardingPassSvg(m: BoardingPassModel): string {
   const dest = trunc(m.destination || '', 16);
   const dsz = destSize(dest);
   const arrLine1 = m.arrivedLabel ? `ARRIVED ${m.arrivedLabel}` : '';
-  const arrLine2 = `${m.tripRides} · ${m.tripKm}`.toUpperCase();
+  const arrLine2 = m.billedTo ? '' : `${m.tripRides} · ${m.tripKm}`.toUpperCase();
 
   // ---- LEFT green panel (brand colour + real white lockup) ----
   const cx = PAD + 24, cy = 84;
   const left = `<rect x="0" y="0" width="${SPLIT}" height="${H}" fill="${C.green}"/>`
     + `<circle cx="${cx}" cy="${cy}" r="26" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="4.5"/>`
     + `<path d="M ${cx - 12} ${cy} l 8 9 l 16 -18" fill="none" stroke="${C.white}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`
-    + `<text x="${PAD + 68}" y="100" font-family=${JSON.stringify(F.display)} font-size="46" font-weight="800" letter-spacing="0.5" fill="${C.white}">RIDE COMPLETE</text>`
+    + `<text x="${PAD + 68}" y="100" font-family=${JSON.stringify(F.display)} font-size="46" font-weight="800" letter-spacing="0.5" fill="${C.white}">TRIP COMPLETE</text>`
     + `<text x="${PAD}" y="256" font-family=${JSON.stringify(F.display)} font-size="54" font-weight="800" letter-spacing="-1" fill="rgba(255,255,255,0.92)">You've arrived at</text>`
     + `<text x="${PAD}" y="${256 + dsz - 4}" font-family=${JSON.stringify(F.display)} font-size="${dsz}" font-weight="800" letter-spacing="-2" fill="${C.white}">${esc(dest)}</text>`
     + (arrLine1 ? `<text x="${PAD}" y="${256 + dsz + 46}" font-family=${JSON.stringify(F.mono)} font-size="30" font-weight="500" letter-spacing="2.5" fill="rgba(255,255,255,0.82)">${esc(arrLine1)}</text>` : '')
-    + `<text x="${PAD}" y="${256 + dsz + (arrLine1 ? 90 : 46)}" font-family=${JSON.stringify(F.mono)} font-size="30" font-weight="500" letter-spacing="2.5" fill="rgba(255,255,255,0.82)">${esc(arrLine2)}</text>`
+    + (arrLine2 ? `<text x="${PAD}" y="${256 + dsz + (arrLine1 ? 90 : 46)}" font-family=${JSON.stringify(F.mono)} font-size="30" font-weight="500" letter-spacing="2.5" fill="rgba(255,255,255,0.82)">${esc(arrLine2)}</text>` : '')
     + logoLockup(SPLIT - 40, H - 168)
-    + (m.founding ? foundingSeal(600, 120, 62) : '');
+    + (m.founding && !m.billedTo ? foundingSeal(600, 120, 62) : '');
 
   // ---- perforation + torn notches ----
   const perf = `<line x1="${SPLIT}" y1="26" x2="${SPLIT}" y2="${H - 26}" stroke="rgba(255,255,255,0.55)" stroke-width="3" stroke-dasharray="2 13" stroke-linecap="round"/>`
@@ -84,22 +85,29 @@ export function buildBoardingPassSvg(m: BoardingPassModel): string {
   const sx = SPLIT + 52, right = W - 44;
   const label = (y: number, t: string, col: string) =>
     `<text x="${sx}" y="${y}" font-family=${JSON.stringify(F.sans)} font-size="22" font-weight="700" letter-spacing="2.5" fill="${col}">${esc(t)}</text>`;
-  const balColor = m.lowBalance ? C.amberDeep : C.greenDeep;
-  const tok = m.balanceRides || '0', km = m.balanceKm || '0';
+  const biz = !!m.billedTo;
+  const balColor = biz ? C.greenDeep : m.lowBalance ? C.amberDeep : C.greenDeep;
+  const tok = biz ? '' : (m.balanceRides || '0')
+  const km = biz ? String(m.tripKm || '0').replace(/\s*km$/i, '') : (m.balanceKm || '0');
   const n = (tok + km).length;                          // shrink so one line always fits
   const big = n <= 5 ? 76 : n <= 6 ? 68 : n <= 7 ? 62 : 56;
   const unit = Math.max(26, Math.round(big * 0.38));
   let stub = `<rect x="${SPLIT}" y="0" width="${W - SPLIT}" height="${H}" fill="${C.white}"/>`
-    + label(118, 'BALANCE', balColor)
+    + label(118, biz ? 'THIS TRIP' : 'BALANCE', balColor)
     + `<text x="${sx}" y="${118 + 22 + big}" font-family=${JSON.stringify(F.display)} font-weight="800" fill="${C.ink}">`
-      + `<tspan font-size="${big}" letter-spacing="-2">${esc(tok)}</tspan>`
+      + (biz ? '' :
+        `<tspan font-size="${big}" letter-spacing="-2">${esc(tok)}</tspan>`
       + `<tspan font-family=${JSON.stringify(F.sans)} font-size="${unit}" font-weight="700" dx="8" fill="${C.mut}">tokens</tspan>`
-      + `<tspan font-family=${JSON.stringify(F.sans)} font-size="${unit}" font-weight="700" dx="12" fill="${C.mutSoft}">+</tspan>`
-      + `<tspan font-size="${big}" dx="12" letter-spacing="-2">${esc(km)}</tspan>`
+      + `<tspan font-family=${JSON.stringify(F.sans)} font-size="${unit}" font-weight="700" dx="12" fill="${C.mutSoft}">+</tspan>`)
+      + `<tspan font-size="${big}" dx="${biz ? 0 : 12}" letter-spacing="-2">${esc(km)}</tspan>`
       + `<tspan font-family=${JSON.stringify(F.sans)} font-size="${unit}" font-weight="700" dx="8" fill="${C.mut}">km</tspan></text>`
-    + TOKEN_RULE_LINES.map((ln, i) => `<text x="${sx}" y="${280 + i * 30}" font-family=${JSON.stringify(F.sans)} font-size="25" font-weight="500" fill="${C.mut}">${esc(ln)}</text>`).join('')
-    + `<line x1="${sx}" y1="340" x2="${right}" y2="340" stroke="${C.greenLine}" stroke-width="2"/>`
-    + (m.expiryLabel
+    + (biz
+        ? `<line x1="${sx}" y1="340" x2="${right}" y2="340" stroke="${C.greenLine}" stroke-width="2"/>`
+          + label(404, 'COMPANY', C.mutSoft)
+          + `<text x="${sx}" y="452" font-family=${JSON.stringify(F.sans)} font-size="34" font-weight="700" fill="${C.ink2}">${esc(trunc(m.billedTo!, 22))}</text>`
+        : TOKEN_RULE_LINES.map((ln, i) => `<text x="${sx}" y="${280 + i * 30}" font-family=${JSON.stringify(F.sans)} font-size="25" font-weight="500" fill="${C.mut}">${esc(ln)}</text>`).join('')
+          + `<line x1="${sx}" y1="340" x2="${right}" y2="340" stroke="${C.greenLine}" stroke-width="2"/>`)
+    + (!biz && m.expiryLabel
         ? label(404, 'VALID UNTIL', C.mutSoft)
           + `<text x="${sx}" y="452" font-family=${JSON.stringify(F.sans)} font-size="34" font-weight="700" fill="${C.ink2}">${esc(m.expiryLabel)}</text>`
         : '');

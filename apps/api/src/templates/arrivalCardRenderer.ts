@@ -72,12 +72,12 @@ export function buildArrivalCardSvg(m: ArrivalCardModel): string {
       + `<text x="${carCx}" y="${carY + carH / 2 + 7}" text-anchor="middle" font-family=${JSON.stringify(F.mono)} font-size="20" fill="#8FA8A8">car photo</text>`;
   const panel = `<rect x="${PAD}" y="${panelY}" width="${W - 2 * PAD}" height="${PANEL_H}" rx="32" fill="${TEAL_PANEL}" stroke="${TEAL_PANEL_LINE}" stroke-width="2.5"/>`
     + circlePhoto(faceCx, faceCy, faceR, C.teal, 'gz-face-a', m.faceDataUri, m.driver.name)
-    + `<text x="${textX}" y="${panelY + 74}" font-family=${JSON.stringify(F.mono)} font-size="24" font-weight="700" letter-spacing="3" fill="${C.tealDeep}">YOUR DRIVER:</text>`
+    + `<text x="${textX}" y="${panelY + 74}" font-family=${JSON.stringify(F.mono)} font-size="24" font-weight="700" letter-spacing="3" fill="${C.tealDeep}">DRIVER:</text>`
     + `<text x="${textX}" y="${panelY + 134}" font-family=${JSON.stringify(F.display)} font-size="50" font-weight="800" letter-spacing="-0.9" fill="${C.ink}">${esc(truncName(m.driver.name, nameMax))}</text>`
     + `<text x="${textX}" y="${panelY + 182}" font-family=${JSON.stringify(F.sans)} font-size="40" font-weight="500" fill="${C.dk}">${esc(truncName(m.driver.carLine, carLineMax))}</text>`
     + carImg + plateSvg(plateX, plateY, m.driver.plate, plateScale);
 
-  const note = `<text x="${PAD}" y="${noteY}" font-family=${JSON.stringify(F.sans)} font-size="40" font-style="italic" fill="${C.mut}">Track your driver live with the link below.</text>`;
+  const note = `<text x="${PAD}" y="${noteY}" font-family=${JSON.stringify(F.sans)} font-size="40" font-style="italic" fill="${C.mut}">Track Driver live with the link below.</text>`;
 
   return `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">`
     + `<rect width="${W}" height="${H}" fill="${C.white}"/>`

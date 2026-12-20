@@ -114,7 +114,7 @@ function render(m: ConfirmedCardModel, rows: RowCalc[], width: number, minH = 0)
     + `<g transform="translate(0,${ID_STRIP_H})">`
     + `<circle cx="${PAD + 20}" cy="78" r="21" fill="${C.white}"/>`
     + `<path d="M${PAD + 11} 78 l6 7 l13 -14" stroke="${C.green}" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
-    + `<text x="${PAD + 58}" y="91" font-family=${JSON.stringify(F.mono)} font-size="39" font-weight="700" letter-spacing="3" fill="${C.white}">${esc(m.bannerTitle ?? 'RIDE CONFIRMED')}</text>`;
+    + `<text x="${PAD + 58}" y="91" font-family=${JSON.stringify(F.mono)} font-size="39" font-weight="700" letter-spacing="3" fill="${C.white}">${esc(m.bannerTitle ?? 'TRIP CONFIRMED')}</text>`;
   let timeX = PAD;
   if (day) {
     const pillW = day.length * 22 + 62;
@@ -165,7 +165,7 @@ function render(m: ConfirmedCardModel, rows: RowCalc[], width: number, minH = 0)
       + `<text x="${carCx}" y="${carY + carH / 2 + 7}" text-anchor="middle" font-family=${JSON.stringify(F.mono)} font-size="20" fill="#8FA89A">car photo</text>`;
   const panel = `<rect x="${PAD}" y="${panelY}" width="${width - 2 * PAD}" height="${PANEL_H}" rx="32" fill="${C.greenPanel}" stroke="${C.greenPanelLine}" stroke-width="2.5"/>`
     + circlePhoto(faceCx, faceCy, faceR, C.green, 'gz-face', m.faceDataUri, m.driver.name)
-    + `<text x="${textX}" y="${panelY + 74}" font-family=${JSON.stringify(F.mono)} font-size="24" font-weight="700" letter-spacing="3" fill="${C.greenDeep}">${esc(m.driverLabel ?? 'YOUR MAIN DRIVER:')}</text>`
+    + `<text x="${textX}" y="${panelY + 74}" font-family=${JSON.stringify(F.mono)} font-size="24" font-weight="700" letter-spacing="3" fill="${C.greenDeep}">${esc(m.driverLabel ?? 'DRIVER:')}</text>`
     + `<text x="${textX}" y="${panelY + 134}" font-family=${JSON.stringify(F.display)} font-size="50" font-weight="800" letter-spacing="-0.9" fill="${C.ink}">${esc(truncName(m.driver.name, nameMax))}</text>`
     + `<text x="${textX}" y="${panelY + 182}" font-family=${JSON.stringify(F.sans)} font-size="40" font-weight="500" fill="${C.dk}">${esc(truncName(m.driver.carLine, carLineMax))}</text>`
     + carImg + plateSvg(plateX, plateY, m.driver.plate, plateScale);

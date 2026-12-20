@@ -4,7 +4,16 @@ Each task: Claude designs (short, visual) → AK confirms → Claude builds → 
 Base = the Gozy B2C product (AI brain, rendered cards, tracking, driver app, Command Center), adapted — not rebuilt.
 Kept from 6 Dec: database, activation, access check, B4 rules + ledger + month end, CI gates. Replaced: Business WhatsApp
 handler, driver-app-business/, business-command-center/, portal/ (to be removed when their replacements land).
-Task 0.1 (keep / replace) confirmed by AK 20 Dec. 0.2 accepted. 0.3 built 20 Dec (+ 2 live fixes: no time → ask; search places not on the list). AK: keep building, he tests all bugs at the end. 0.4 built 20 Dec. Next: 0.5 design.
+Task 0.1 (keep / replace) confirmed by AK 20 Dec. 0.2 accepted. 0.3 built 20 Dec (+ 2 live fixes: no time → ask; search places not on the list). AK: keep building, he tests all bugs at the end. 0.4 built 20 Dec. 0.5 designed card by card with AK and built 20 Dec. Next: 1.1 design.
+
+## 0.5 card kit — confirmed by AK, 20 Dec
+- Slogan on every card: "go easy & cozy" (same font, logo 'g' + Cabinet Grotesk Bold). Other "Go easy, habibi" texts (welcome, trip started, tracking page, AI reply) not changed yet.
+- Rule: users never see cancel rules, charges, tokens or balance. The charge rule stays in the system for the admin (free until Driver is on the way, then 0.5; company office always free).
+- 1 Yellow: card note "Tap Confirm below to book your trip." Text/buttons as B2C (Confirm / Change / Cancel).
+- 2 Green: TRIP CONFIRMED · DRIVER: · text "Your trip is booked ✅" · Cancel → "Cancel this trip?" [Yes, cancel][Keep my trip] → "Cancelled ✅".
+- 3 T-15: DRIVER: · "Track Driver live…" · text and buttons as B2C · Cancel trip → same question as green.
+- 4 Complete (option B): TRIP COMPLETE · THIS TRIP km · COMPANY name · no tokens/balance/expiry/seal · text "Your feedback helps us improve ⭐" · ⭐ Rate your trip. Wiring into the company trip end = task 1.11 (sendCompletionCard({ company })).
+- 5 Schedule: TRIP 1/2 · "2 trips · Mon 21 Dec" / "10 trips / week" · green text "Your schedule is set ✅" · cancel "Cancel the whole schedule (2 trips)?" → "Cancelled ✅".
 
 # Gozy Business — build progress log (read this first in every session)
 
