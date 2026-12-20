@@ -33,7 +33,7 @@ export const ALREADY_SET = `Your commute plan is already set ✅ To see it, just
 // the messages under the cards carry no rule lines.
 export const YELLOW_BODY = `Your commute plan is ready 👆\nPlease kindly tap *Confirm* to start.`
 /** The standard text under EVERY green commute card. */
-export const GREEN_BODY = `Your commute plan is set ✅\n🔔 We send a check-in card before rides.\n💬 For any change, please message me.`
+export const GREEN_BODY = `Your commute plan is set ✅\n🔔 We send a check-in card before trips.\n💬 For any change, please message me.`
 /** 4th line, under the FIRST green card only. */
 export const TIP = `📍 Tip: you can save other addresses as you need (school, gym, etc.)`
 /** A change of the plan (a yellow card for next week, sent after the customer asked for a change). */
@@ -47,11 +47,11 @@ export const EDIT_ASK = 'Sure 😊 What would you like to change?'
 /** T9: [✏️ Edit] — no list, the customer just writes the change (plan_commute). */
 export const EDIT_WRITE = `${EDIT_ASK}\nJust write it, for example:\n• "Choose another time slot: 7:30 AM"\n• "Friday finish at 1 PM"\n• "Add a stop at school"`
 export const TIMES_ASK = 'Which pickup time would you like? Morning or evening, one at a time.'
-export const DAYS_ASK = `Which days or rides don't you need? Just write it, for example:\n• no Wednesdays\n• no Friday evening\n• Monday and Thursday off`
+export const DAYS_ASK = `Which days or trips don't you need? Just write it, for example:\n• no Wednesdays\n• no Friday evening\n• Monday and Thursday off`
 export const STOP_ASK = `Send the stop: a pin, a name or an address, and tell me morning or evening 📍\nFor example:\n"Dubai American Academy, morning"`
 export const PLACE_ASK = 'Which one, home or office? Send the new pin or address 📍'
 /** T12 school rule (AK 8 Nov 2026): a school is never the start or the end of a plan ride. */
-export const SCHOOL_REFUSAL = `Sorry, gozy rides can't start or end at a school — an adult must be in the car 🙏 You can add the school as a stop on the way, e.g. home → school → office.`
+export const SCHOOL_REFUSAL = `Sorry, gozy trips can't start or end at a school — an adult must be in the car 🙏 You can add the school as a stop on the way, e.g. home → school → office.`
 export const EXPIRED = 'That plan card has expired. Just tell gozy when you start and finish work and I’ll send a fresh one 🙂'
 export const TAKEN = (t: string) => `Sorry, ${t} just filled up. Here's your plan with the closest open time 👆`
 
@@ -74,8 +74,8 @@ export function welcomeMessage(name: string, founding: boolean): string {
     `🚗 *Weekdays: your commute plan*`,
     `To set up your commute plan, say:`,
     `"Gozy, set up my commute plan"`, '',
-    `🌴 *Weekends and holidays: on-demand rides*`,
-    `To book a ride (1 hour before), say:`,
+    `🌴 *Weekends and holidays: on-demand trips*`,
+    `To book a trip (1 hour before), say:`,
     `"Gozy, Saturday 10 AM, home to Dubai Mall"`, '',
     `📍 *Locations*`,
     `Send a place name, an address or a location pin`, '',
@@ -123,22 +123,22 @@ export function commuteRideName(scheduledFor: Date): string {
   const h = d.getUTCHours()
   return `${DAY_NAMES[d.getUTCDay()]} ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'} commute`
 }
-export const CHECKIN_BODY = (scheduledFor: Date) => `*${commuteRideName(scheduledFor)}* is booked ✅\nPlease kindly check in before your ride 🙏`
+export const CHECKIN_BODY = (scheduledFor: Date) => `*${commuteRideName(scheduledFor)}* is booked ✅\nPlease kindly check in before your trip 🙏`
 export const CHECKIN_TITLE = '✅ Check in'
 export const CHECKIN_CANCEL_TITLE = '❌ Cancel'
 /** when = "Mon 7 Dec, 07:45 AM" */
 export const CHECKED_IN = (when: string) => `Checked in ✅\nDriver will arrive on *${when}*`
 // ❌ Cancel on the check-in card while it is FREE (AK 19–20 Nov): no question, cancelled at once, [↩️ Undo] for 5 minutes.
 export const UNDO_TITLE = '↩️ Undo'
-export const CANCELLED_FREE = (ref: string, when: string) => `Your ride *${ref}* is cancelled ❌\n*${when}* · Free cancellation`
-export const UNDONE = (ref: string, when: string) => `Your ride *${ref}* is back ✅\n*${when}*`
-export const UNDO_TOO_LATE = `Sorry, this ride can no longer be brought back 🙏`
+export const CANCELLED_FREE = (ref: string, when: string) => `Your trip *${ref}* is cancelled ❌\n*${when}* · Free cancellation`
+export const UNDONE = (ref: string, when: string) => `Your trip *${ref}* is back ✅\n*${when}*`
+export const UNDO_TOO_LATE = `Sorry, this trip can no longer be brought back 🙏`
 export const ALREADY_CHECKED_IN = `You're already checked in ✅`
-export const CHECKIN_GONE = (status: string) => status === 'cancelled' ? 'This ride was cancelled.' : 'This ride is already done ✅'
+export const CHECKIN_GONE = (status: string) => status === 'cancelled' ? 'This trip was cancelled.' : 'This trip is already done ✅'
 
 // weekdays are for the commute (Commute Flex)
-export const WEEKDAY_REFUSAL = `Sorry, weekday rides are only\nfor your commute plan 🙏\nOther rides can be booked on\nweekends and public holidays.`
-export const BEFORE_START = (startYmd: string) => `Your package starts on *${dayLabel(startYmd)}* 🙂 You can book rides from that day.`
+export const WEEKDAY_REFUSAL = `Sorry, weekday trips are only\nfor your commute plan 🙏\nOther trips can be booked on\nweekends and public holidays.`
+export const BEFORE_START = (startYmd: string) => `Your package starts on *${dayLabel(startYmd)}* 🙂 You can book trips from that day.`
 
 // reminders (texts from 28 Oct)
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -146,7 +146,7 @@ const shortDate = (ymd: string) => { const d = new Date(`${ymd}T12:00:00Z`); ret
 // AK 20 Nov: one general text for every package (the same words as the template `package_ending`).
 export const packageEndDate = shortDate
 export const PACKAGE_ENDING = (who: string, lastYmd: string) =>
-  `Hi ${who} 🙏 It's our honour to be part of your journey. Your package is valid until ${shortDate(lastYmd)}. Please kindly renew early to keep your rides going without a break.`
+  `Hi ${who} 🙏 It's our honour to be part of your journey. Your package is valid until ${shortDate(lastYmd)}. Please kindly renew early to keep your trips going without a break.`
 export const MANAGE_TITLE = 'Manage subscription'
 export const TOKENS_SHORT = (who: string, balance: string) =>
-  `Hi ${who} 🙏 Your tokens are running short for your planned rides. Balance: ${balance}. You can top up anytime here.`   // AK 20 Nov: general (= template `tokens_short`)
+  `Hi ${who} 🙏 Your tokens are running short for your planned trips. Balance: ${balance}. You can top up anytime here.`   // AK 20 Nov: general (= template `tokens_short`)

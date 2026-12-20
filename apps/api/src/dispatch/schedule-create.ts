@@ -70,7 +70,7 @@ export async function createRoutine(input: CreateRoutineInput): Promise<{ groupR
         templates++;
       }
     }
-    if (!templates) throw new Error('createRoutine: no ride on any day')   // never an empty plan
+    if (!templates) throw new Error('createRoutine: no trip on any day')   // never an empty plan
   });
 
   try { await runGenerator(14); } catch (e: any) { console.error('[ScheduleCreate] post-create generate failed (nightly will catch up):', e?.message); }

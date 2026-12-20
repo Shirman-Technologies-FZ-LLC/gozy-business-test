@@ -59,7 +59,7 @@ export const KINDS: Record<AlertKind, { level: AlertLevel; title: string; send: 
   customer_help:      { level: 1, title: 'CUSTOMER NEEDS HELP', send: true },
   no_driver_tomorrow: { level: 2, title: 'NO DRIVER TOMORROW', send: true },
   no_driver_soon:     { level: 2, title: 'NO DRIVER SOON', send: true },
-  ride_not_ended:     { level: 2, title: 'RIDE NOT ENDED', send: true },
+  ride_not_ended:     { level: 2, title: 'TRIP NOT ENDED', send: true },
   customer_request:   { level: 2, title: 'CUSTOMER REQUEST', send: true },
   payment:            { level: 2, title: 'PAYMENT', send: true },
   commute_week:       { level: 2, title: 'COMMUTE WEEK', send: true },
@@ -121,7 +121,7 @@ export function prettyPhone(p?: string | null): string {
   return `+${d}`
 }
 /** "N ride" / "N rides". */
-export const rides = (n: number) => `${n} ${n === 1 ? 'ride' : 'rides'}`
+export const rides = (n: number) => `${n} ${n === 1 ? 'trip' : 'trips'}`
 
 // ─── one ride's facts for a card (read only; null when it cannot be read) ───
 export interface RideFacts {
@@ -157,7 +157,7 @@ export async function rideFacts(idOrRef: string | null | undefined): Promise<Rid
       driver: r.d_name ? String(r.d_name) : null, driverPhone: String(r.d_phone ?? ''),
       from: wps.length ? placeName(wps[0]) : '', to: wps.length > 1 ? placeName(wps[wps.length - 1]) : '',
     }
-  } catch (e: any) { console.warn('[opsAlert] ride facts:', e?.message); return null }
+  } catch (e: any) { console.warn('[opsAlert] trip facts:', e?.message); return null }
 }
 /** The customer of a plan (RS3769) or of a subscriber id, for a card line. Never throws. */
 export async function customerOf(p: { groupRef?: string | null; subscriberId?: string | null; memberRef?: string | null }): Promise<{ line: CardLine; gozyId: string | null }> {
@@ -446,7 +446,7 @@ export async function buildSummary(now = Date.now()): Promise<OpsCard> {
   const km = (logR ?? []).filter(x => x.kind === 'km_check'), sys = (logR ?? []).filter(x => x.kind === 'system')
   const waitN = waitR ? waitR.length : null
   const what = [
-    ridesR ? `${rides(done)} done, ${done - late} on time.` : 'Rides could not be read.',
+    ridesR ? `${rides(done)} done, ${done - late} on time.` : 'Trips could not be read.',
     ridesR ? `${ns} no-show, ${late} late, ${canc} cancelled.` : '',
     waitN == null ? '' : waitN ? `New on the waitlist: ${wait.slice(0, 5).join(', ')}${waitN > 5 ? ` +${waitN - 5}` : ''}.` : 'No new waitlist sign-ups.',
     km.length ? `Km check: ${km.map(x => x.ride).filter(Boolean).slice(0, 4).join(', ')}.` : '',
@@ -487,7 +487,7 @@ async function rideNotEnded(now = Date.now()): Promise<void> {
     const hours = at ? Math.max(2, Math.floor((now - at.getTime()) / 3600_000)) : 2
     const ok = await opsAlert({ kind: 'ride_not_ended', key: `ride_not_ended|${ref}`, pill: dayPill(at, now), big: hhmm(at), gozyId: f?.gozyId || null,
       lines: [f ? driverLine(f) : { k: 'Driver', v: 'driver' }, f ? customerLine(f, false) : { k: 'Customer', v: 'customer', ref }, { k: 'Open', v: `${hours} h after pickup` }],
-      what: 'The ride is still open; km and tokens are not charged until the driver ends it in the app.',
+      what: 'The trip is still open; km and tokens are not charged until the driver ends it in the app.',
       todo: 'Ask the driver to end it' }, now)
     if (!ok) notEnded.delete(id)
   }
@@ -524,7 +524,7 @@ export async function sendOpsAlert(problem: string, ride: string, details: strin
       const f = await rideFacts(firstRef(rd))
       const soon = !f?.at || f.at.getTime() - now < 3 * 3600_000
       return rideCard(soon ? 'no_driver' : 'no_driver_tomorrow', rd, { k: 'Driver', v: 'none' },
-        p === 'No driver assigned' ? `The pickup time passed 5 min ago and the ride still has no driver.` : `Nobody accepted the ride: the main driver and the backups did not accept.`,
+        p === 'No driver assigned' ? `The pickup time passed 5 min ago and the trip still has no driver.` : `Nobody accepted the trip: the main driver and the backups did not accept.`,
         'Assign a driver now — Command Center', { key: `no_driver|${firstRef(rd) ?? rd}`, fallbackWho: who, title: soon ? undefined : 'NO DRIVER' }, now)
     }
     if ((m = p.match(/^Driver late (\d+) min$/)) || (m = p.match(/^.+ running late for .+$/))) {
@@ -548,13 +548,13 @@ export async function sendOpsAlert(problem: string, ride: string, details: strin
       const n = !was ? 1 : was.n === 1 && (isNaN(mins) || mins >= 30) && now - was.at >= 20 * 60_000 ? 2 : 0
       if (!n) return true                                              // the other 10-minute repeats: not sent
       gps.set(ref, { at: now, n })
-      const ok = await rideCard('gps_lost', rd, { k: 'No location', v: m[1] }, `The driver app has sent no location for ${m[1]} during the ride. The customer link shows "signal lost".${n === 2 ? ' Second and last alert for this ride.' : ''}`,
+      const ok = await rideCard('gps_lost', rd, { k: 'No location', v: m[1] }, `The driver app has sent no location for ${m[1]} during the trip. The customer link shows "signal lost".${n === 2 ? ' Second and last alert for this trip.' : ''}`,
         'Call the driver', { key: `gps_lost|${ref}|${n}`, driverFirst: true }, now)
       if (!ok) { if (was) gps.set(ref, was); else gps.delete(ref) }
       return ok
     }
     if (/^Journey change could not be saved$|^Driver not told about a route change$|^Journey change stuck$/.test(p)) {
-      const what = p === 'Journey change stuck' ? 'A route change started 2 min ago and never finished. Check the ride route.'
+      const what = p === 'Journey change stuck' ? 'A route change started 2 min ago and never finished. Check the trip route.'
         : p === 'Driver not told about a route change' ? 'The customer changed the route; the driver app was told 5 times and did not get it.'
         : `The customer asked to change the route, but it could not be saved (${d.slice(0, 120)}).`
       return rideCard('new_stop_not_sent', rd, { k: 'Problem', v: p === 'Journey change stuck' ? 'change stuck' : p === 'Driver not told about a route change' ? 'driver not told' : 'change not saved' },
@@ -565,7 +565,7 @@ export async function sendOpsAlert(problem: string, ride: string, details: strin
       const [who, ...rest] = d.split(':')
       const f = await rideFacts(firstRef(rd))
       return opsAlert({ kind: urgent ? 'customer_help' : 'customer_request', key: `help|${rd}|${d.slice(0, 80)}`, pill: 'TODAY', big: hhmm(now), gozyId: f?.gozyId || null,
-        lines: [f ? customerLine(f) : { k: 'Customer', v: who.trim() || 'customer', ref: rd && rd !== 'no ride' ? rd : null }, { k: 'About', v: rest.join(':').trim().slice(0, 60) || '—' }],
+        lines: [f ? customerLine(f) : { k: 'Customer', v: who.trim() || 'customer', ref: rd && rd !== 'no trip' ? rd : null }, { k: 'About', v: rest.join(':').trim().slice(0, 60) || '—' }],
         what: `The AI handed this customer to ops (${urgent ? 'urgent' : 'not urgent'}, level ${m[1]}): ${rest.join(':').trim().slice(0, 160)}`,
         todo: 'Call or WhatsApp the customer' }, now)
     }
@@ -575,7 +575,7 @@ export async function sendOpsAlert(problem: string, ride: string, details: strin
       return rideCard('no_driver_tomorrow', rd, { k: 'Why', v: 'booked after 17:00' }, 'Booked after the 5 PM check, so it stays with the main driver and there is no backup cascade. He has not confirmed yet.',
         'Check that he confirms — DCM', { key: `late_schedule|${firstRef(rd) ?? rd}`, title: 'NOT CONFIRMED TOMORROW', fallbackWho: d.split('—')[0].trim() }, now)
     }
-    if (p === 'Unconfirmed trips released — no backup' || /commute ride\(s\) nobody can take on/.test(p)) {
+    if (p === 'Unconfirmed trips released — no backup' || /commute (?:ride|trip)\(s\) nobody can take on/.test(p)) {
       const gate = p.startsWith('Unconfirmed')
       const parts = gate ? d.split('|').map(x => x.trim()).filter(Boolean) : []
       const refs = gate ? parts.map(x => firstRef(x)).filter(Boolean) as string[] : refsIn(rd)
@@ -587,11 +587,11 @@ export async function sendOpsAlert(problem: string, ride: string, details: strin
         lines: [{ k: names.length > 1 ? 'Customers' : 'Customer', v: names.slice(0, 3).join(' · ') + (names.length > 3 ? ` +${names.length - 3}` : '') || '—', ref: refs.length === 1 ? refs[0] : null },
                 { k: 'Rides', v: times.slice(0, 4).join(' · ') + (times.length > 4 ? ' …' : '') || '—' },
                 { k: 'Why', v: gate ? 'driver did not confirm' : 'nobody can take them', sub: gate ? 'no backup driver could take them' : 'driver off or too far' }],
-        what: gate ? `At the 17:00 check the driver had not confirmed, so the rides were released. No backup driver could take them: ${refs.join(', ')}.`
-          : `The DCM planner could not give these commute rides a driver: ${refs.slice(0, 8).join(', ')}. Add a driver, change the driver, or change a slot.`,
+        what: gate ? `At the 17:00 check the driver had not confirmed, so the trips were released. No backup driver could take them: ${refs.join(', ')}.`
+          : `The DCM planner could not give these commute trips a driver: ${refs.slice(0, 8).join(', ')}. Add a driver, change the driver, or change a slot.`,
         todo: gate ? 'Assign in DCM before 22:00' : 'Assign in DCM' }, now)
     }
-    if ((m = p.match(/^(\d+) ride\(s\) unassigned in next (\d+) min$/))) {
+    if ((m = p.match(/^(\d+) (?:ride|trip)\(s\) unassigned in next (\d+) min$/))) {
       const items = rd.split(',').map(x => x.trim()).filter(Boolean)
       const soon: string[] = [], later: Array<{ ref: string; t: string; who: string }> = []
       for (const it of items) {
@@ -601,21 +601,21 @@ export async function sendOpsAlert(problem: string, ride: string, details: strin
         else later.push({ ref, t: it.split('@')[1]?.trim() ?? (f?.at ? hhmm(f.at) : '—'), who: f?.customer ?? '' })
       }
       let ok = true
-      for (const ref of soon) ok = (await rideCard('no_driver', ref, { k: 'Driver', v: 'none' }, 'The pickup is within 30 min and the ride has no driver.', 'Assign a driver now — Command Center', { key: `no_driver|${ref}` }, now)) && ok
+      for (const ref of soon) ok = (await rideCard('no_driver', ref, { k: 'Driver', v: 'none' }, 'The pickup is within 30 min and the trip has no driver.', 'Assign a driver now — Command Center', { key: `no_driver|${ref}` }, now)) && ok
       if (later.length) {
         const names = [...new Set(later.map(x => x.who).filter(Boolean))]
         ok = (await opsAlert({ kind: 'no_driver_soon', items: later.map(x => x.ref), pill: `NEXT ${m[2]} MIN`, big: rides(later.length),
           lines: [{ k: 'Rides', v: later.slice(0, 4).map(x => x.t).join(' · ') + (later.length > 4 ? ' …' : '') },
                   { k: names.length > 1 ? 'Customers' : 'Customer', v: names.slice(0, 3).join(' · ') || '—' }],
-          what: `These rides start in 30–${m[2]} min and have no driver: ${later.map(x => x.ref).slice(0, 8).join(', ')}.`, todo: 'Assign in Command Center' }, now)) && ok
+          what: `These trips start in 30–${m[2]} min and have no driver: ${later.map(x => x.ref).slice(0, 8).join(', ')}.`, todo: 'Assign in Command Center' }, now)) && ok
       }
       return ok
     }
-    if ((m = p.match(/^(\d+) routine ride\(s\) never created$/))) {
+    if ((m = p.match(/^(\d+) routine (?:ride|trip)\(s\) never created$/))) {
       const items = rd.split(',').map(x => x.trim()).filter(Boolean)
-      return opsAlert({ kind: 'no_driver_soon', title: 'PLAN RIDE MISSING', items, pill: 'TODAY', big: rides(items.length),
+      return opsAlert({ kind: 'no_driver_soon', title: 'PLAN TRIP MISSING', items, pill: 'TODAY', big: rides(items.length),
         lines: [{ k: 'Plans', v: items.slice(0, 3).map(x => x.split('@')[0].trim()).join(' · ') }, { k: 'Pickups', v: items.slice(0, 4).map(x => x.split('@')[1]?.trim() ?? '').join(' · ') }],
-        what: `These plan rides were never created, and their pickup time has passed: ${items.slice(0, 6).join(', ')}.`, todo: 'Check the plan — Command Center' }, now)
+        what: `These plan trips were never created, and their pickup time has passed: ${items.slice(0, 6).join(', ')}.`, todo: 'Check the plan — Command Center' }, now)
     }
     if (p === 'Plan change request') {
       const mm = d.match(/^(.*?) \(([^)]*)\): ([\s\S]*)$/)
@@ -624,15 +624,15 @@ export async function sendOpsAlert(problem: string, ride: string, details: strin
         lines: [{ k: 'Customer', v: mm?.[1] || c.line.v, ref: rd && rd !== '-' ? rd : null, sub: prettyPhone(mm?.[2]) || c.line.sub || null }, { k: 'Request', v: 'plan change from next week' }],
         what: `"${(mm?.[3] ?? d).slice(0, 200)}" — the customer was told our team will update the plan and confirm.`, todo: 'Reply / change the plan' }, now)
     }
-    if (/^Skip \/ cancel failed$|^Skipped ride still open$|^Skipped ride is open again$|^Cancelled plan has open rides$|^Skip \/ cancel stuck$/.test(p)) {
+    if (/^Skip \/ cancel failed$|^Skipped trip still open$|^Skipped trip is open again$|^Cancelled plan has open trips$|^Skip \/ cancel stuck$/.test(p)) {
       const refs = refsIn(rd)
       const c = refs[0] && /^RS\d+$/.test(refs[0]) ? await customerOf({ groupRef: refs[0] }) : null
       const who = d.match(/^(.*?) \(([^)]*)\)/)
-      return opsAlert({ kind: 'skip_cancel', key: `skip|${p}|${rd}|${d.slice(0, 60)}`, items: p === 'Skipped ride is open again' || p === 'Cancelled plan has open rides' ? refs : undefined,
+      return opsAlert({ kind: 'skip_cancel', key: `skip|${p}|${rd}|${d.slice(0, 60)}`, items: p === 'Skipped trip is open again' || p === 'Cancelled plan has open trips' ? refs : undefined,
         pill: 'CHECK', big: refs.length > 1 ? rides(refs.length) : refs[0] ?? 'skip',
         lines: [who ? { k: 'Customer', v: who[1], ref: refs[0] ?? null, sub: prettyPhone(who[2]) || null } : c ? c.line : { k: refs.length > 1 ? 'Rides' : 'Plan', v: refs.slice(0, 4).join(' · ') || rd || '—' },
                 { k: 'Problem', v: p.toLowerCase() }],
-        what: `${p}. ${d}`.slice(0, 220), todo: 'Cancel the ride by hand' }, now)
+        what: `${p}. ${d}`.slice(0, 220), todo: 'Cancel the trip by hand' }, now)
     }
     if (/^Commute week (not fully applied|confirm failed|not created)$|^Commute plan start not moved$/.test(p)) {
       const c = await customerOf({ groupRef: firstRef(rd) ?? rd })
@@ -653,7 +653,7 @@ export async function sendOpsAlert(problem: string, ride: string, details: strin
 
     // ── counted in the 09:00 summary ──
     if (p === 'New waitlist sign-up') return opsAlert({ kind: 'waitlist', key: `waitlist|${rd}`, lines: [{ k: 'Name', v: d.split('·')[0].trim(), ref: rd }], what: d, todo: '' }, now)
-    if (/^Ride km/.test(p)) return opsAlert({ kind: 'km_check', key: `km|${rd}`, lines: [{ k: 'Ride', v: rd, ref: rd }], what: `${p}: ${d}`, todo: '' }, now)
+    if (/^(?:Ride|Trip) km/.test(p)) return opsAlert({ kind: 'km_check', key: `km|${rd}`, lines: [{ k: 'Ride', v: rd, ref: rd }], what: `${p}: ${d}`, todo: '' }, now)
     if (/^Token ledger not written$|trip_chat_sessions table missing|^Commute week caught up$/.test(p)) {
       return opsAlert({ kind: 'system', key: `system|${p}|${rd}`, lines: [{ k: 'Ride', v: rd, ref: firstRef(rd) }], what: `${p}: ${d}`.slice(0, 300), todo: 'Tell Claude' }, now)
     }

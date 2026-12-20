@@ -225,7 +225,7 @@ async function fillRideClusters(from: string, to: string): Promise<void> {
          and b.status in ('pending','scheduled','assigned','confirmed')
        limit 500)
     update bookings b set dropoff_zone_id = x.zone_id, dropoff_cluster_id = x.cluster_id from x where x.id = b.id`)
-  } catch (e: any) { console.warn('[planner] ride clusters not filled (planning goes on with what is known):', e?.message) }
+  } catch (e: any) { console.warn('[planner] trip clusters not filled (planning goes on with what is known):', e?.message) }
 }
 
 function dubaiDayRange(ymd: string): { from: string; to: string } {
@@ -430,7 +430,7 @@ export async function planAndApplyDay(ymd: string, by = 'planner'): Promise<{ ri
     trace.event({ stage: 'net', name: 'plan_driver_set', payload: { ride: upd.booking_ref, from: old, to: a.driverId, reason: a.reason, by } })
   }
   if (noneRefs.length) {
-    await sendOpsAlert(`${noneRefs.length} commute ride(s) nobody can take on ${ymd}`, noneRefs.slice(0, 10).join(', '), 'driver off or too far — add a driver, change the driver (ops), or change a slot')
+    await sendOpsAlert(`${noneRefs.length} commute trip(s) nobody can take on ${ymd}`, noneRefs.slice(0, 10).join(', '), 'driver off or too far — add a driver, change the driver (ops), or change a slot')
   }
   return enabled ? { rides: rides.length, changed, none } : { rides: rides.length, changed, none, would }
 }

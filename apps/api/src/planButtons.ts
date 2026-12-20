@@ -40,7 +40,7 @@ export async function handlePlanButton(from: string, b: PlanButton): Promise<voi
   switch (b.action) {
     case 'yes':  return onYes(from, b.id)
     case 'keep': return onKeep(from, b.id)
-    case 'noop': await sendWhatsAppMessage(from, 'Kept 👍 Your rides stay as planned.'); return
+    case 'noop': await sendWhatsAppMessage(from, 'Kept 👍 Your trips stay as planned.'); return
     case 'pick':
     case 'skip1': {
       const sub = await subscriberByPhone(from)

@@ -328,14 +328,14 @@ async function directionsMetres(chunk: TrailPoint[], mapsKey: string): Promise<n
     `${wp}&mode=driving&units=metric&key=${mapsKey}`
   for (let attempt = 0; attempt < 2; attempt++) {
     const res = await fetch(url, { signal: AbortSignal.timeout(DIRECTIONS_TIMEOUT_MS) })
-    if (!res.ok) { console.warn('[ride-complete] directions http', res.status); return null }
+    if (!res.ok) { console.warn('[trip-complete] directions http', res.status); return null }
     const json: any = await res.json()
     if (json?.status === 'OK' && json?.routes?.[0]?.legs?.length) {
       let m = 0
       for (const leg of json.routes[0].legs) m += Number(leg?.distance?.value ?? 0)
       return m > 0 ? m : null
     }
-    console.warn('[ride-complete] directions status', json?.status, json?.error_message ?? '')
+    console.warn('[trip-complete] directions status', json?.status, json?.error_message ?? '')
     if (json?.status !== 'OVER_QUERY_LIMIT') return null
     await new Promise(r => setTimeout(r, 1000))   // one polite retry on rate limit
   }
@@ -352,13 +352,13 @@ async function roadDistanceKm(points: TrailPoint[], mapsKey: string, flags: stri
     const chunk = points.slice(i, i + VIA_PER_REQUEST + 2)
     let m: number | null = null
     try { m = await directionsMetres(chunk, mapsKey) }
-    catch (e: any) { console.warn('[ride-complete] directions failed:', e?.message) }
+    catch (e: any) { console.warn('[trip-complete] directions failed:', e?.message) }
     // A via point snapped to the wrong carriageway makes Google route a U-turn
     // loop; if the road figure for this chunk is wildly more than the straight
     // figure, the straight figure is the safer one to bill.
     const chunkStraightM = sumTrailKm(chunk) * 1000
     if (m != null && m > Math.max(3 * chunkStraightM, chunkStraightM + 1500)) {
-      console.warn(`[ride-complete] chunk road ${Math.round(m)}m vs straight ${Math.round(chunkStraightM)}m — using straight`)
+      console.warn(`[trip-complete] chunk road ${Math.round(m)}m vs straight ${Math.round(chunkStraightM)}m — using straight`)
       m = null
     }
     if (m != null) { metres += m; routedChunks++ }
@@ -401,7 +401,7 @@ async function bookedRouteKm(booking: typeof bookings.$inferSelect, bookingId: s
       select 1 from journey_changes where booking_id = ${bookingId}::uuid and state = 'applied' limit 1`))
     routeChanged = jc.length > 0
   } catch (e: any) {
-    if (((e as any)?.code ?? (e as any)?.cause?.code) !== '42P01') console.warn('[ride-complete] journey_changes not read:', e?.message)
+    if (((e as any)?.code ?? (e as any)?.cause?.code) !== '42P01') console.warn('[trip-complete] journey_changes not read:', e?.message)
   }
   if (routeChanged) flags.push('route_changed_in_ride')
   if (!routeChanged) {
@@ -409,7 +409,7 @@ async function bookedRouteKm(booking: typeof bookings.$inferSelect, bookingId: s
       const r = rowsOf(await db.execute(sql`select estimated_km from bookings where id = ${bookingId}::uuid limit 1`))
       const v = r[0]?.estimated_km
       if (v != null && Number(v) > 0) return Math.round(Number(v) * 10) / 10
-    } catch (e: any) { console.warn('[ride-complete] estimated_km not read:', e?.message) }
+    } catch (e: any) { console.warn('[trip-complete] estimated_km not read:', e?.message) }
   }
   if (!process.env.GOOGLE_MAPS_API_KEY) { flags.push('no_estimate_route'); return null }
   const wps = Array.isArray(booking.waypoints) ? (booking.waypoints as any[]) : []
@@ -423,12 +423,12 @@ async function bookedRouteKm(booking: typeof bookings.$inferSelect, bookingId: s
     const km = Math.round((m / 1000) * 10) / 10
     if (!routeChanged) {
       try { await db.execute(sql`update bookings set estimated_km = ${km} where id = ${bookingId}::uuid and estimated_km is null`) }
-      catch (e: any) { console.warn('[ride-complete] estimate not stored:', e?.message) }
+      catch (e: any) { console.warn('[trip-complete] estimate not stored:', e?.message) }
     }
     flags.push('estimate_from_route')
     return km
   } catch (e: any) {
-    console.warn('[ride-complete] booked route failed:', e?.message)
+    console.warn('[trip-complete] booked route failed:', e?.message)
     flags.push('no_estimate_route')
     return null
   }
@@ -516,7 +516,7 @@ async function computeRideKm(booking: typeof bookings.$inferSelect, bookingId: s
     kmRoad = await roadDistanceKm(routed, process.env.GOOGLE_MAPS_API_KEY ?? '', flags)
     if (kmRoad != null) kmRoad = Math.round(kmRoad * 100) / 100
   } catch (e: any) {
-    console.warn('[ride-complete] road distance failed, using straight-line:', e?.message)
+    console.warn('[trip-complete] road distance failed, using straight-line:', e?.message)
   }
   if (kmRoad == null) flags.push('road_route_unavailable')
   const roadSuspect = kmRoad != null && kmStraightClean > 0.5 && kmRoad / kmStraightClean > ROAD_RATIO_SUSPECT
@@ -569,7 +569,7 @@ async function computeRideKm(booking: typeof bookings.$inferSelect, bookingId: s
   }
 
   console.log(
-    `[ride-complete] km booking=${bookingId} straight_raw=${kmStraight} straight_clean=${kmStraightClean} road=${kmRoad ?? '—'} gps=${kmGps} estimate=${kmEstimate ?? '—'} billed=${km} (${method}) ` +
+    `[trip-complete] km booking=${bookingId} straight_raw=${kmStraight} straight_clean=${kmStraightClean} road=${kmRoad ?? '—'} gps=${kmGps} estimate=${kmEstimate ?? '—'} billed=${km} (${method}) ` +
     `points=${rawTrail.length}→${routed.length} coverage=${cov.pct}% longest_gap=${cov.longestGapS}s flags=${flags.join(',') || 'none'}`
   )
 
@@ -642,7 +642,7 @@ export async function completeRideBilling(bookingId: string): Promise<RideComple
       where booking_id = ${bookingId}::uuid and status not in ('completed','cancelled')
     `)
   } catch (e: any) {
-    console.warn('[ride-complete] occurrence writeback failed (non-blocking):', e?.message)
+    console.warn('[trip-complete] occurrence writeback failed (non-blocking):', e?.message)
   }
 
   // 6e. Audit row — old and new side by side. Best-effort; never blocks billing.
@@ -654,23 +654,23 @@ export async function completeRideBilling(bookingId: string): Promise<RideComple
         (${bookingId}::uuid, ${kmStraight}, ${kmStraightClean}, ${kmRoad}, ${km}, ${method}, ${rawTrail.length}, ${routed.length},
          ${cov.pct}, ${cov.longestGapS}, ${pgTextArray(flags)}::text[])`)
   } catch (e: any) {
-    console.warn('[ride-complete] audit row failed (non-blocking):', e?.message)
+    console.warn('[trip-complete] audit row failed (non-blocking):', e?.message)
   }
   if (flags.includes('no_start_time') || flags.includes('low_coverage')) {
-    console.error(`[ride-complete] ⚠ km needs a human look: booking=${bookingId} flags=${flags.join(',')}`)
+    console.error(`[trip-complete] ⚠ km needs a human look: booking=${bookingId} flags=${flags.join(',')}`)
   }
   // 15 Oct: ops is told whenever the bill came from the booked route or nothing
   // could be estimated. A car that never moved (a test ride) is only logged.
-  if (flags.includes('did_not_move')) console.warn(`[ride-complete] ride without movement: booking=${bookingId} coverage=${cov.pct}% billed=${km}`)
+  if (flags.includes('did_not_move')) console.warn(`[trip-complete] trip without movement: booking=${bookingId} coverage=${cov.pct}% billed=${km}`)
   if (method === 'estimate' || flags.includes('no_estimate')) {
     try {
       const rr = rowsOf(await db.execute(sql`select booking_ref from bookings where id = ${bookingId}::uuid limit 1`))
       const ref = rr[0]?.booking_ref ? String(rr[0].booking_ref) : bookingId.slice(0, 8)
       const what = method === 'estimate'
-        ? `GPS covered ${cov.pct}% of the ride, ${kmGps} km by GPS → billed ${km} km from the booked route (estimate ${kmEstimate} km)`
-        : `GPS covered ${cov.pct}% of the ride, ${kmGps} km by GPS, no booked-route estimate → billed ${km} km. Check this ride.`
-      await sendOpsAlert(method === 'estimate' ? 'Ride km from booked route' : 'Ride km needs a check', ref, what)
-    } catch (e: any) { console.warn('[ride-complete] ops alert failed (non-blocking):', e?.message) }
+        ? `GPS covered ${cov.pct}% of the trip, ${kmGps} km by GPS → billed ${km} km from the booked route (estimate ${kmEstimate} km)`
+        : `GPS covered ${cov.pct}% of the trip, ${kmGps} km by GPS, no booked-route estimate → billed ${km} km. Check this trip.`
+      await sendOpsAlert(method === 'estimate' ? 'Trip km from booked route' : 'Trip km needs a check', ref, what)
+    } catch (e: any) { console.warn('[trip-complete] ops alert failed (non-blocking):', e?.message) }
   }
 
   // ── RIDE COST FORMULA (computed in code, at completion) ──────
@@ -693,7 +693,7 @@ export async function completeRideBilling(bookingId: string): Promise<RideComple
     changeCharges = Number(cc[0]?.c ?? 0) || 0
   } catch (e: any) {
     // Table missing (SQL not run) → no changes can exist; anything else is logged loudly.
-    if (((e as any)?.code ?? (e as any)?.cause?.code) !== '42P01') console.error('[ride-complete] ⚠ journey change charges not read:', e?.message)
+    if (((e as any)?.code ?? (e as any)?.cause?.code) !== '42P01') console.error('[trip-complete] ⚠ journey change charges not read:', e?.message)
   }
   const ridesDeducted = 1.0 + (intermediateStops * 0.5) + changeCharges
 
@@ -710,7 +710,7 @@ export async function completeRideBilling(bookingId: string): Promise<RideComple
                         where s.booking_id = ${bookingId}::uuid and s.sequence >= 0), 0) as wait_charges`))
     waitCharges = Number(wc[0]?.wait_charges ?? 0) || 0
   } catch (e: any) {
-    console.warn('[ride-complete] wait charges not read (non-blocking):', e?.message)
+    console.warn('[trip-complete] wait charges not read (non-blocking):', e?.message)
   }
   const ridesTotal = Math.round((ridesDeducted + waitCharges) * 10) / 10
 
@@ -770,7 +770,7 @@ export async function completeRideBilling(bookingId: string): Promise<RideComple
       .limit(1)
 
     if (sub) {
-      const parts = [`1 ride`]
+      const parts = [`1 trip`]
       if (intermediateStops) parts.push(`${intermediateStops} stop${intermediateStops > 1 ? 's' : ''} × 0.5`)
       if (changeCharges) parts.push(`address changes ${changeCharges}`)
       let after: number | null = null
@@ -782,7 +782,7 @@ export async function completeRideBilling(bookingId: string): Promise<RideComple
         // The ride is already claimed (step 4): never leave it unbilled. Fall
         // back to the old column (the DB trigger mirrors it when SQL 01 is in)
         // and tell ops the ledger row is missing.
-        console.error('[ride-complete] ⚠ token debit failed, falling back to rides_remaining:', e?.message)
+        console.error('[trip-complete] ⚠ token debit failed, falling back to rides_remaining:', e?.message)
         // If the debit actually committed (reply lost), its ledger row exists — never charge twice.
         let already = false
         try { already = rowsOf(await db.execute(sql`select 1 from token_ledger where booking_id = ${bookingId}::uuid and reason = 'ride' limit 1`)).length > 0 } catch { /* table missing → not charged yet */ }
@@ -805,7 +805,7 @@ export async function completeRideBilling(bookingId: string): Promise<RideComple
           update subscribers set km_remaining = greatest(0, coalesce(km_remaining, 0) - ${Math.round(km)})
            where id = ${booking.subscriber_id}::uuid returning km_remaining`))
         if (kr.length) newKm = Number(kr[0].km_remaining ?? newKm)
-      } catch (e: any) { console.error('[ride-complete] km deduction failed:', e?.message) }
+      } catch (e: any) { console.error('[trip-complete] km deduction failed:', e?.message) }
 
       ridesRemaining = newRides
       kmRemaining    = newKm
@@ -857,13 +857,13 @@ export async function completeRideBilling(bookingId: string): Promise<RideComple
             lowBalance:   newRides <= 4 || await kmIsLow(booking.subscriber_id as string, newKm),
           })
         } catch (cardErr: any) {
-          console.warn('[ride-complete] card failed, text fallback:', cardErr?.message)
+          console.warn('[trip-complete] card failed, text fallback:', cardErr?.message)
           await sendWhatsAppMessage(
             sub.phone,
-            `Ride complete. ✅\n` +
+            `Trip complete. ✅\n` +
             `Used: ${tokenLabel(ridesTotal)} + ${Math.round(km)} km\n` +
             `Balance: ${tokenLabel(newRides)} + ${newKm} km\n` +
-            `1 ride = 1 token, each stop on the way = 0.5 token`,
+            `1 trip = 1 token, each stop on the way = 0.5 token`,
           )
         }
 

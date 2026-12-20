@@ -483,7 +483,7 @@ export function extractPlacePick(message: any): { prefix: string; other: boolean
 export type PlaceIssue = 'area' | 'road' | 'street' | 'branches' | 'outside_dubai' | 'not_customer_point'
 
 export const OUTSIDE_DUBAI_TEXT =
-  'We’re sorry 🙏 Gozy currently serves rides within Dubai only.\nWe’re working on other emirates and will let you know as soon as we open there.'
+  'We’re sorry 🙏 Gozy currently serves trips within Dubai only.\nWe’re working on other emirates and will let you know as soon as we open there.'
 
 /** A branch offered to the customer — real Google place, nearest first (km from the other place when known). */
 export type OfferedBranch = Branch & { km?: number }
@@ -494,10 +494,10 @@ export type OfferedBranch = Branch & { km?: number }
  */
 export function roleEnding(role: string): string {
   const r = String(role || '').toLowerCase()
-  if (r.startsWith('pickup')) return 'so your driver picks you up at the exact spot.'
-  if (r.startsWith('drop')) return 'so your driver drops you at the exact spot.'
-  if (r.startsWith('stop')) return 'so your driver stops at the exact spot.'
-  return 'so your driver comes to the exact spot.'
+  if (r.startsWith('pickup')) return 'so Driver picks you up at the exact spot.'
+  if (r.startsWith('drop')) return 'so Driver drops you at the exact spot.'
+  if (r.startsWith('stop')) return 'so Driver stops at the exact spot.'
+  return 'so Driver comes to the exact spot.'
 }
 
 /** The exact text the AI passes back when the customer picks a branch (numbers with 7 decimals — never cut short). */
@@ -608,7 +608,7 @@ export function issueInstruction(items: Array<{ role: string; words: string; iss
   if (lines.length) {
     parts.push('In ONE short, polite message (in the customer\'s language), ask about every place below together:')
     parts.push(lines.join('\n'))
-    parts.push(`Tone example: "Thank you! 🙏 *Dubai Marina* is quite a big area 🗺️ Could you please share the building name, a location pin 📍 or a Google Maps link, ${roleEnding(items.length === 1 ? items[0].role : '').replace(/\.$/, '')}?" For two places: "Thank you! 🙏 To make sure your driver goes to the right place, could you please share the exact spot for these 2 places: • Pickup: … • Drop-off: … A building name, a location pin 📍 or a Google Maps link for each would be perfect." Use the ending given for each place — never "picks you up" for a drop-off.`)
+    parts.push(`Tone example: "Thank you! 🙏 *Dubai Marina* is quite a big area 🗺️ Could you please share the building name, a location pin 📍 or a Google Maps link, ${roleEnding(items.length === 1 ? items[0].role : '').replace(/\.$/, '')}?" For two places: "Thank you! 🙏 To make sure Driver goes to the right place, could you please share the exact spot for these 2 places: • Pickup: … • Drop-off: … A building name, a location pin 📍 or a Google Maps link for each would be perfect." Use the ending given for each place — never "picks you up" for a drop-off.`)
   }
   if (chosen.length) parts.push(chosen.join('\n'))
   parts.push('Answer anything else the customer asked as usual.')

@@ -26,7 +26,7 @@ import { BTN, connectedText } from './texts'
 export async function connectToDriver(phone: string | undefined): Promise<string> {
   if (!phone) return JSON.stringify({ connected: false, error: 'no_phone' })
   const p = normPhone(phone)
-  const rows = await q<any>('connect rides', sql`
+  const rows = await q<any>('connect trips', sql`
     select b.id, b.journey_started_at, b.t15_sent_at, coalesce(d.name, '') as driver_name
       from bookings b
       join subscribers s on s.id = b.subscriber_id
@@ -59,7 +59,7 @@ export async function connectToDriver(phone: string | undefined): Promise<string
   }
   const started = rows.find(r => r.journey_started_at)
   if (started) {
-    const first = String(started.driver_name || '').trim().split(/\s+/)[0] || 'your driver'
+    const first = String(started.driver_name || '').trim().split(/\s+/)[0] || 'Driver'
     return JSON.stringify({ connected: false, reason: 'in_the_car', instruction: `Tell them briefly they are in the car with ${first} now, so they can just tell him directly. Never say a message was passed.` })
   }
   return JSON.stringify({ connected: false, reason: 'not_yet', instruction: 'Tell them briefly the chat with the driver opens with the message 15 minutes before pickup (it has a 💬 Write to driver button). Never say a message was passed to the driver.' })

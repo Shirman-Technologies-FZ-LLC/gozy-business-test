@@ -33,7 +33,7 @@ export function getTrackingHTML(token: string, mapsKey: string): string {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#ffffff">
-  <title>Gozy — Track your ride</title>
+  <title>Gozy — Track your trip</title>
   <style>
     @font-face { font-family: 'General Sans'; font-weight: 400; font-display: swap; src: url(data:font/ttf;base64,${FONT_GENERAL_SANS_400_B64}) format('truetype'); }
     @font-face { font-family: 'General Sans'; font-weight: 600; font-display: swap; src: url(data:font/ttf;base64,${FONT_GENERAL_SANS_600_B64}) format('truetype'); }
@@ -136,12 +136,12 @@ export function getTrackingHTML(token: string, mapsKey: string): string {
 </head>
 <body>
 
-  <div id="loading"><div class="spinner"></div><p>Getting your driver's location...</p></div>
+  <div id="loading"><div class="spinner"></div><p>Getting Driver's location...</p></div>
 
   <div id="status-bar">
     <img id="gozy-logo" src="data:image/png;base64,${GOZY_LOGO_B64}" alt="Gozy" />
     <div id="status-content">
-      <div id="status-text"><span class="pulse-dot off" id="dot"></span><span id="status-label">Finding your ride…</span></div>
+      <div id="status-text"><span class="pulse-dot off" id="dot"></span><span id="status-label">Finding your trip…</span></div>
       <div id="eta-text">One moment</div>
     </div>
     <div id="badge" class="ref"></div>
@@ -155,7 +155,7 @@ export function getTrackingHTML(token: string, mapsKey: string): string {
     <div id="driver-row">
       <div id="driver-avatar">G</div>
       <div id="driver-info">
-        <div id="driver-name">Your driver</div>
+        <div id="driver-name">Driver</div>
         <div id="vehicle-info">&nbsp;</div>
       </div>
     </div>

@@ -46,7 +46,7 @@ const BTN_RIDE   = 'onb_ride'
 const BTN_DONE   = 'onb_done'
 const BUTTONS = [
   { id: BTN_PLACES, title: '📍 Save my places' },   // ≤ 20 chars each (WhatsApp limit)
-  { id: BTN_RIDE,   title: '🚗 Ride or schedule' },
+  { id: BTN_RIDE,   title: '🚗 Trip or schedule' },
   { id: BTN_DONE,   title: 'Khallas, I got it' },
 ]
 
@@ -58,7 +58,7 @@ export function message2Text(name: string): string {
   return [
     `We're happy to have you, ${callName(name)} 🎉`,
     ``,
-    `*gozy is simple:* tell gozy what you need, the way you'd tell your driver or assistant. For example:`,
+    `*gozy is simple:* tell gozy what you need, the way you'd tell Driver or assistant. For example:`,
     ``,
     `🚗 "Hi gozy, pick me up from office in 1 hour, going to Dubai Mall"`,
     ``,
@@ -84,7 +84,7 @@ export const RIDE_OR_SCHEDULE_TEXT = [
   `🗓 For a routine, add the days: "every weekday 7:30 AM home to office"`,
 ].join('\n')
 
-export const KHALLAS_TEXT = `Perfect 👍 I'm here whenever you need a ride 🚗`
+export const KHALLAS_TEXT = `Perfect 👍 I'm here whenever you need a trip 🚗`
 
 // Plain-text fallback if the card image cannot be rendered or uploaded.
 function welcomeFallbackText(a: WelcomeArgs): string {
@@ -226,7 +226,7 @@ export async function sendWelcomeSequence(a: WelcomeArgs): Promise<void> {
       const mediaId = await uploadWhatsAppImage(png)
       await sendImage(to, mediaId)
       pkgOk = true
-      await remember(to, `[package card sent] About ${a.plan}: weekdays = commute (2 tokens a day), weekend = on-demand rides; skipped days' tokens stay; 1 ride = 1 token, each stop on the way = 0.5 token; confirm the commute every Saturday; check-in card before rides.`)
+      await remember(to, `[package card sent] About ${a.plan}: weekdays = commute (2 tokens a day), weekend = on-demand trips; skipped days' tokens stay; 1 trip = 1 token, each stop on the way = 0.5 token; confirm the commute every Saturday; check-in card before trips.`)
     } catch (e: any) { console.error('[onboarding] package card failed (message still goes):', e?.message) }
   }
 

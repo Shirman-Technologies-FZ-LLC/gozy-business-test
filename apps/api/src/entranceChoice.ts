@@ -52,10 +52,10 @@ export async function asksToChangeEntrance(text: string, places: string[]): Prom
     input_schema: { type: 'object', properties: { change_entrance: { type: 'boolean' } }, required: ['change_entrance'] },
   }
   const ask = [
-    'A customer of Gozy (a ride service in Dubai) has a ride (a card waiting for Confirm, or a ride in progress).',
-    `The ride: ${places.join(' → ').slice(0, 300)}.`,
+    'A customer of Gozy (a trip service in Dubai) has a trip (a card waiting for Confirm, or a trip in progress).',
+    `The trip: ${places.join(' → ').slice(0, 300)}.`,
     `Their latest message: "${String(text).slice(0, 200)}"`,
-    'Is the customer asking to CHANGE which entrance / gate / door / parking the driver uses at a place on THIS ride (or to see the entrance options)?',
+    'Is the customer asking to CHANGE which entrance / gate / door / parking the driver uses at a place on THIS trip (or to see the entrance options)?',
     'YES examples: "another entrance please", "tell the driver to use another entrance", "different gate", "which entrances are there?", "change the entrance to cinema parking".',
     'NO examples: a question about where the driver is ("which gate is the driver at?"), the customer saying where they are standing ("I am at the other gate"), a flight or airport gate, a new booking, anything else.',
     'Answer with the entrance_request tool only.',

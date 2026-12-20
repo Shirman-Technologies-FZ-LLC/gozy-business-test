@@ -140,8 +140,8 @@ export async function handleRoutineButton(
   // Build 6 (AK): one short line + a Cancel button (whole schedule, free).
   // AK 20 Nov (review 5.4b): "Free to cancel anytime" was not true — each ride is free until 1 hour before it, then 1 token.
   const caption = spec.kind === 'schedule'
-    ? 'Your schedule is set ✅\nFree cancellation until 1 hour\nbefore each ride.'
-    : 'Your routine is set ✅\nFree cancellation until 1 hour\nbefore each ride.';
+    ? 'Your schedule is set ✅\nFree cancellation until 1 hour\nbefore each trip.'
+    : 'Your routine is set ✅\nFree cancellation until 1 hour\nbefore each trip.';
   try { await sendRoutineConfirmedCard(from, model, caption, groupRef); }
   catch (e: any) {
     console.warn('[routineButtons] green card failed, text fallback:', e?.message);
@@ -254,7 +254,7 @@ async function handleScheduleCancel(from: string, action: RoutineAction, groupRe
   const what = g.group_type === 'routine' ? 'routine' : 'schedule';
   if (action === 'sched_cancel') {
     const n = await ridesAhead(groupRef);
-    const rides = n === 1 ? '1 ride' : `${n} rides`;
+    const rides = n === 1 ? '1 trip' : `${n} trips`;
     const text = `Cancel the whole ${what} (${rides})? Nothing is charged 🆓`;
     try {
       await sendButtons(from, text, [

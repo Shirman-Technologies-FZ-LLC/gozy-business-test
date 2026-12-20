@@ -74,7 +74,7 @@ async function sendCardWithRateButton(to: string, mediaId: string, body: string,
       body: { text: body },
       action: {
         buttons: [
-          { type: 'reply', reply: { id: `rate_open:${bookingId}`, title: '⭐ Rate your ride' } },
+          { type: 'reply', reply: { id: `rate_open:${bookingId}`, title: '⭐ Rate your trip' } },
         ],
       },
     },
@@ -108,5 +108,5 @@ export async function sendCompletionCard(p: CompletionCardParams): Promise<void>
     ? `Thank you for riding with Gozy 🙌\nSee you next time!\nYou're running low — top up at gozy.ai 🎟️`
     : `Thank you for riding with Gozy 🙌\nSee you next time!`;   // AK 20 Nov (review 3.8)
   await sendCardWithRateButton(p.to, mediaId, body, p.bookingId);
-  console.log(`✅ Ride-complete card sent to ${p.to}`);
+  console.log(`✅ Trip-complete card sent to ${p.to}`);
 }

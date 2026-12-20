@@ -133,7 +133,7 @@ export async function runSundayScheduler(): Promise<void> {
     ...eventRides,
   ].sort((a, b) => a.pickupTime.getTime() - b.pickupTime.getTime());
 
-  console.log(`[Scheduler] Total rides to assign: ${allRides.length}`);
+  console.log(`[Scheduler] Total trips to assign: ${allRides.length}`);
 
   // ── STEP 5: Build driver availability map ─────────────────
   const availability = await buildDriverAvailability(weekStart, weekEnd);
@@ -695,8 +695,8 @@ async function sendOpsSummary(
     `  Zone driver:      ${byReason.zone_driver}\n` +
     `  Adjacent zone:    ${byReason.adjacent_zone}\n` +
     (unresolvedCount > 0
-      ? `\n🚨 ${unresolvedCount} rides have NO driver. Immediate action required.`
-      : '\n✅ All rides covered.');
+      ? `\n🚨 ${unresolvedCount} trips have NO driver. Immediate action required.`
+      : '\n✅ All trips covered.');
 
   // Send to ops WhatsApp number (configured in env)
   const opsPhone = process.env.OPS_WHATSAPP_NUMBER;

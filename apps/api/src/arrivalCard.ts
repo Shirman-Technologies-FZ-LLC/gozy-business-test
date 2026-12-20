@@ -192,7 +192,7 @@ async function buildAndSend(
   const model: ArrivalCardModel = {
     etaMinutes,
     driver: {
-      name: String(drv.name ?? 'Your driver'),
+      name: String(drv.name ?? 'Driver'),
       carLine: carLine || String(drv.vehicle_model ?? ''),
       plate: String(drv.vehicle_plate ?? ''),
     },
@@ -205,7 +205,7 @@ async function buildAndSend(
   const png = renderArrivalCardPng(model);
   const mediaId = await uploadImage(png);
   const link = buildTrackingLink(trackingToken);
-  const firstName = String(model.driver.name ?? '').trim().split(/\s+/)[0] || 'Your driver';
+  const firstName = String(model.driver.name ?? '').trim().split(/\s+/)[0] || 'Driver';
 
   if (!TRIP_CHAT_ENABLED || !bid) {
     // Pre-Build-24 behaviour, unchanged: caption + the link as its own message.

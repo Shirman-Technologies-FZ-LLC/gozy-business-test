@@ -45,7 +45,7 @@ function endsRequest(m: { role: string; content: unknown; memo?: boolean }): boo
   if (/^\s*\[Saved:/.test(str(m.content))) return false   // 11 Nov: a saved-place note is part of the same request
   if (isMemoLine(m as any)) return true
   const t = str(m.content)
-  return /\[Card sent\]|Tap Confirm to|Card sent|Your ride is booked|Cancelled ✅|I[’']ve cancelled that|nothing set up/i.test(t)
+  return /\[Card sent\]|Tap Confirm to|Card sent|Your (?:ride|trip) is booked|Cancelled ✅|I[’']ve cancelled that|nothing set up/i.test(t)
 }
 
 const VAGUE = /^(?:(?:this|that|same|current|where)\s+)*(?:here|there|this|that|location|pin|place|spot|same|current|i am|im|building|tower|house)$/

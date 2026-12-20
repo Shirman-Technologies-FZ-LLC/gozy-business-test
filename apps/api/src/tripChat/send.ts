@@ -131,7 +131,7 @@ export async function sendT15Template(to: string, p: {
     { type: 'header', parameters: [{ type: 'image', image: { id: p.mediaId } }] },
     { type: 'body', parameters: [
       { type: 'text', text: flat(p.pickupTime) || '—' },
-      { type: 'text', text: flat(p.route).slice(0, 120) || 'your ride' },
+      { type: 'text', text: flat(p.route).slice(0, 120) || 'your trip' },
     ] },
     { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: p.token }] },
     { type: 'button', sub_type: 'quick_reply', index: '1', parameters: [{ type: 'payload', payload: p.writeId }] },

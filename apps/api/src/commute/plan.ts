@@ -275,8 +275,8 @@ export function removalAsked(words: string): boolean {
 export const PLAN_REMOVE_RE = new RegExp([
   String.raw`\b(remove|delete|cancel|skip|drop|without|except|no longer|not any ?more|don'?t need|dont need|do not need|no need|instead of|wfh|work(?:ing)? from home|holiday|vacation|on leave|out of town|days? off|forget|i(?:'m| am) off|off on|take [^\n]{0,12} off|won'?t (?:come|need|be)|not coming)\b`,
   String.raw`\b(?:no|not|never)\b[^\n]{0,20}\b(?:ride|stop|school|gym|monday|tuesday|wednesday|thursday|friday|mon|tue|wed|thu|fri)s?\b`,
-  String.raw`\b(?:monday|tuesday|wednesday|thursday|friday|mon|tue|wed|thu|fri)s?\b[^\n]{0,16}\b(?:off|out|free|only|no rides?|not needed|no need)\b`,
-  String.raw`\bonly\b[^\n]{0,12}\b(?:on |mon|tue|wed|thu|fri|monday|tuesday|wednesday|thursday|friday|one ride)`,
+  String.raw`\b(?:monday|tuesday|wednesday|thursday|friday|mon|tue|wed|thu|fri)s?\b[^\n]{0,16}\b(?:off|out|free|only|no trips?|not needed|no need)\b`,
+  String.raw`\bonly\b[^\n]{0,12}\b(?:on |mon|tue|wed|thu|fri|monday|tuesday|wednesday|thursday|friday|one trip)`,
   String.raw`(?<!\p{L})(?:احذف|حذف|الغاء|إلغاء|بدون|فقط)(?!\p{L})`,
   String.raw`(?<!\p{L})(?:удали|убери|отмени|без|только)(?!\p{L})`,
   '删除|取消|不要|只要',
@@ -305,7 +305,7 @@ const hhmm = (v: any): string | null => {
 }
 
 export function stopsFromRoute(cached: any[] | null): { stops?: any[]; error?: string } {
-  if (!cached || cached.length < 3) return { error: 'STOP_NOT_FOUND — resolve_addresses for the ride WITH the stop (e.g. ["home", "<the stop>", "office"]), then pass its cache_id.' }
+  if (!cached || cached.length < 3) return { error: 'STOP_NOT_FOUND — resolve_addresses for the trip WITH the stop (e.g. ["home", "<the stop>", "office"]), then pass its cache_id.' }
   const bad = cached.find((e: any) => e.unresolved || e.lat == null || e.lng == null)
   if (bad) return { error: `NOT_EXACT — "${bad.input}" has no exact map location yet. Ask the customer for the building name, a location pin (📍) or a Google Maps link.` }
   return {
@@ -373,7 +373,7 @@ export async function currentRidesText(st: CommuteState): Promise<string | null>
     const i = slotsAll.indexOf(lm.time)
     const nb = (t?: string) => t && Math.abs(toMin(t) - toMin(lm.time)) <= 120 ? t : 'none'   // never across the midday gap
     const step = i >= 0 ? ` · earlier = ${nb(slotsAll[i - 1])} · later = ${nb(slotsAll[i + 1])}` : ''
-    lines.push(`- Ride ${++n}: ${lm.time} ${routeOf(role, lm)} · days ${dayList(lm.days)}${note}${step}`)
+    lines.push(`- Trip ${++n}: ${lm.time} ${routeOf(role, lm)} · days ${dayList(lm.days)}${note}${step}`)
   }
   if (!lines.length && !offLines.length) return null
   const slots = slotsAll
@@ -399,21 +399,21 @@ export async function planCommute(input: PlanCommuteInput, phone: string): Promi
   const missing = missingPlaces(st)
   if (missing.length && !ridesIn && !addIn && !byRides) {
     await say(phone, T.placesAsk(missing))
-    return { ok: false, error: `PLACES_MISSING (${missing.join(', ')}) — code asked the customer for it (one place at a time). When they send it, save it with save_subscriber_place (label "${missing[0]}") as usual — then write NOTHING: code says it is saved and asks the next step (T9). Call plan_commute again only when the customer gives the work times (or their rides).`, sent: true }
+    return { ok: false, error: `PLACES_MISSING (${missing.join(', ')}) — code asked the customer for it (one place at a time). When they send it, save it with save_subscriber_place (label "${missing[0]}") as usual — then write NOTHING: code says it is saved and asks the next step (T9). Call plan_commute again only when the customer gives the work times (or their trips).`, sent: true }
   }
   // ONE FORM: on an existing plan / open card only the whole list (or new work times) changes anything — a call with
   // nothing to apply would re-send the same card and the AI would believe it changed something (live 10 Nov)
   const legacyAny = !!(input.remove?.length || input.restore?.length || input.days?.length || input.morning_time || input.evening_time || input.morning_route !== undefined || input.evening_route !== undefined || input.remove_stop || input.remove_ride != null || input.ride_time)
   const newHours = !!(hhmm(input.work_start) && hhmm(input.work_finish)) && !(prev && prev.workStart === hhmm(input.work_start) && prev.workFinish === hhmm(input.work_finish))
   if (prev && !ridesIn && !addIn && !legacyAny && !newHours) {
-    return { ok: false, error: 'ONE_FORM — nothing to apply. Send "rides" = the WHOLE plan after the change (every ride: time, from, stops, to, days — the CURRENT RIDES are in your context), or the new work start / finish times.' }
+    return { ok: false, error: 'ONE_FORM — nothing to apply. Send "trips" = the WHOLE plan after the change (every trip: time, from, stops, to, days — the CURRENT TRIPS are in your context), or the new work start / finish times.' }
   }
   const workStart = hhmm(input.work_start) ?? prev?.workStart ?? null
   const workFinish = hhmm(input.work_finish) ?? prev?.workFinish ?? null
   const hours = !!(workStart && workFinish)
   if (!hours && !ridesIn && !addIn && !byRides) {
     await say(phone, T.WORK_TIMES_ASK)
-    return { ok: false, error: 'WORK_TIMES_MISSING — code asked the customer when they start and finish work (or to write their rides). Wait for the answer.', sent: true }
+    return { ok: false, error: 'WORK_TIMES_MISSING — code asked the customer when they start and finish work (or to write their trips). Wait for the answer.', sent: true }
   }
   if (hours && toMin(workFinish!) <= toMin(workStart!)) return { ok: false, error: 'BAD_TIMES — the finish time must be after the start time. Ask the customer to check (e.g. "6 PM" = 18:00).' }
 
@@ -454,16 +454,16 @@ export async function planCommute(input: PlanCommuteInput, phone: string): Promi
     const found = need.map(w => ({ w, p: findSavedPlace(places, String(w ?? '')), wp: null as any }))
     for (const x of found) if (!x.p) x.wp = planWpByWords(String(x.w ?? ''))
     const miss = found.find(x => !x.p && !x.wp)
-    if (miss) return { ok: false, error: `PLACE_NOT_SAVED — "${miss.w}" is not one of the customer's saved places. Ask for it (a place name, an address or a location pin), save it with save_subscriber_place (label "${String(miss.w).toLowerCase()}"), then call plan_commute again with the same rides.` }
+    if (miss) return { ok: false, error: `PLACE_NOT_SAVED — "${miss.w}" is not one of the customer's saved places. Ask for it (a place name, an address or a location pin), save it with save_subscriber_place (label "${String(miss.w).toLowerCase()}"), then call plan_commute again with the same trips.` }
     const wpOf = async (x: { p: PlaceRow | null; wp: any }, type: 'pickup' | 'stop' | 'destination') => x.p ? placeWaypoint(x.p, type, sid) : { ...x.wp, type }
     const from = await wpOf(found[0], 'pickup')
     const to = await wpOf(found[found.length - 1], 'destination')
     const stops: any[] = []
     for (const x of found.slice(1, -1)) stops.push(await wpOf(x, 'stop'))
-    if (Array.isArray(r.days) && !r.days.length) return { ok: false, error: `BAD_DAYS — "days" is empty. Give the ride's weekdays (1=Mon … 5=Fri).` }
+    if (Array.isArray(r.days) && !r.days.length) return { ok: false, error: `BAD_DAYS — "days" is empty. Give the trip's weekdays (1=Mon … 5=Fri).` }
     const daysGiven = Array.isArray(r.days) && r.days.length > 0
     const days = daysGiven ? cleanDays(r.days) : [...WEEKDAYS]
-    if (!days.length) return { ok: false, error: `BAD_DAYS — plan rides run Monday to Friday (1=Mon … 5=Fri); "${JSON.stringify(r.days)}" has no weekday. Weekend rides are booked as on-demand rides.` }
+    if (!days.length) return { ok: false, error: `BAD_DAYS — plan trips run Monday to Friday (1=Mon … 5=Fri); "${JSON.stringify(r.days)}" has no weekday. Weekend trips are booked as on-demand trips.` }
     return { ok: true, lm: { time: nearestSlot(t, slots, 'w') ?? t, days, stops, alts: [], from, to }, daysGiven }
   }
   const matchedRides = new Set<string>()                               // ONE FORM: rides of the old plan found again in the list
@@ -476,7 +476,7 @@ export async function planCommute(input: PlanCommuteInput, phone: string): Promi
     // its key, its places and — when nothing new was added — its base days (B3: fewer days = that week only,
     // more days = for good). A ride of the old plan that is not in the list leaves it; a new ride gets a free key.
     const sorted = [...ridesIn].sort((a, b) => toMin(hhmm(String(a.time ?? '').padStart(5, '0')) ?? '00:00') - toMin(hhmm(String(b.time ?? '').padStart(5, '0')) ?? '00:00'))
-    if (sorted.length > slots.length) return { ok: false, error: `TOO_MANY_RIDES — at most ${slots.length} rides a day (one per pickup time).` }
+    if (sorted.length > slots.length) return { ok: false, error: `TOO_MANY_RIDES — at most ${slots.length} trips a day (one per pickup time).` }
     const built: Array<{ lm: LegMeta; wps: any[]; daysGiven: boolean }> = []
     for (const r of sorted) {
       const x = await rideFrom(r, '')
@@ -486,7 +486,7 @@ export async function planCommute(input: PlanCommuteInput, phone: string): Promi
     // T12 school rule first (clearer than any other refusal): a school is a stop, never the start or the end
     if (built.some(b => isSchoolPlace(b.wps[0]) || isSchoolPlace(b.wps[b.wps.length - 1]))) {
       await say(phone, T.SCHOOL_REFUSAL)
-      return { ok: false, error: 'SCHOOL_END — a plan ride can’t start or end at a school (an adult must be in the car). Code told the customer. The school can be a stop on the way (e.g. home → school → office).', sent: true }
+      return { ok: false, error: 'SCHOOL_END — a plan trip can’t start or end at a school (an adult must be in the car). Code told the customer. The school can be a stop on the way (e.g. home → school → office).', sent: true }
     }
     // the places a ride of the current plan runs between (this week's legs, else its base legs, else the open card, else the meta)
     const prevWps = (role: string): any[] | null => {
@@ -532,7 +532,7 @@ export async function planCommute(input: PlanCommuteInput, phone: string): Promi
         const gone = legMeta(prev, a.role).days.filter(d => !a.lm.days.includes(d) && !covered.includes(d))
         if (gone.length) lost.push(`${gone.map(dayName).join(', ')} of ${rideText(prev, a.role, prevWps(a.role))}`)
       }
-      if (lost.length) return { ok: false, error: `RIDE_DROPPED — the list leaves out: ${lost.join('; ')}. The customer did not ask to remove it. Send the FULL list again with it included — or, only if the customer clearly asked to remove it, call again with the same rides and confirm_removal: true.` }
+      if (lost.length) return { ok: false, error: `RIDE_DROPPED — the list leaves out: ${lost.join('; ')}. The customer did not ask to remove it. Send the FULL list again with it included — or, only if the customer clearly asked to remove it, call again with the same trips and confirm_removal: true.` }
     }
     // 11 Nov (live 13:50): "no Wednesday next week" → the AI took Wednesday off the morning ride only. A day off with no
     // ride named is for EVERY ride of the plan: a list that still runs that day on some ride is refused.
@@ -548,7 +548,7 @@ export async function planCommute(input: PlanCommuteInput, phone: string): Promi
       const oneRide = /\b(?:mornings?|evenings?|afternoons?|school|gym|stop|via|detour|ride \d|first ride|second ride|pickup|drop[- ]?off|return|back|not sure)\b/i.test(thisTurn)
       if (daysOff.size && !oneRide) {
         const still = assigned.filter(a => a.matched && [...daysOff].some(d => a.lm.days.includes(d) && legMeta(prev, a.role).days.includes(d)))
-        if (still.length) return { ok: false, error: `DAY_OFF_ALL — the customer took ${[...daysOff].map(dayName).join(', ')} off without naming a ride: that day leaves EVERY ride of the plan. The list still runs it on: ${still.map(a => rideText(prev, a.role, prevWps(a.role))).join('; ')}. Send the full list again with that day removed from every ride.` }
+        if (still.length) return { ok: false, error: `DAY_OFF_ALL — the customer took ${[...daysOff].map(dayName).join(', ')} off without naming a trip: that day leaves EVERY trip of the plan. The list still runs it on: ${still.map(a => rideText(prev, a.role, prevWps(a.role))).join('; ')}. Send the full list again with that day removed from every trip.` }
       }
     }
     const gone = (r: string) => { const lm = legMeta(meta, r); lm.days = []; lm.time = ''; lm.alts = []; lm.stops = []; delete lm.from; delete lm.to; removedRides.add(r) }
@@ -583,13 +583,13 @@ export async function planCommute(input: PlanCommuteInput, phone: string): Promi
   const roleOfNumber = (n: unknown): string | null => { const i = Number(n); return Number.isInteger(i) && i >= 1 && i <= order.length ? order[i - 1] : null }
   if (input.remove_ride != null) {
     const role = roleOfNumber(input.remove_ride)
-    if (!role) return { ok: false, error: `NO_SUCH_RIDE — the card has ${order.length} ride(s). Which one (1 = the first on the card)?` }
+    if (!role) return { ok: false, error: `NO_SUCH_RIDE — the card has ${order.length} trip(s). Which one (1 = the first on the card)?` }
     legMeta(meta, role).days = []
     removedRides.add(role)
   }
   if (input.ride_time) {
     const role = roleOfNumber(input.ride_time.ride)
-    if (!role) return { ok: false, error: `NO_SUCH_RIDE — the card has ${order.length} ride(s). Which one (1 = the first on the card)?` }
+    if (!role) return { ok: false, error: `NO_SUCH_RIDE — the card has ${order.length} trip(s). Which one (1 = the first on the card)?` }
     const t = hhmm(String(input.ride_time.time ?? '').padStart(5, '0'))
     if (!t) return { ok: false, error: `BAD_RIDE_TIME — "${input.ride_time.time}" is not a time (HH:MM, 24-hour).` }
     legMeta(meta, role).time = nearestSlot(t, slots, 'w') ?? t
@@ -644,11 +644,11 @@ export async function planCommute(input: PlanCommuteInput, phone: string): Promi
     }
   }
   apply(input.remove, false); apply(input.restore, true)
-  if (badRide != null) return { ok: false, error: `NO_SUCH_RIDE — ride "${badRide}" is not on the card (${order.length} ride(s), 1 = the first). Which one?` }
+  if (badRide != null) return { ok: false, error: `NO_SUCH_RIDE — trip "${badRide}" is not on the card (${order.length} trip(s), 1 = the first). Which one?` }
   let live = rolesOf(meta).filter(role => legMeta(meta, role).days.length && isRide(role))
   if (!live.length) return { ok: false, error: weekSpec
-    ? 'NO_DAYS_LEFT — that removes every ride of next week. To skip the whole week use plan_request (action "skip") with the dates; to stop the plan, action "cancel_plan".'
-    : 'NO_DAYS_LEFT — that removes every ride. Ask the customer which days they need.' }
+    ? 'NO_DAYS_LEFT — that removes every trip of next week. To skip the whole week use plan_request (action "skip") with the dates; to stop the plan, action "cancel_plan".'
+    : 'NO_DAYS_LEFT — that removes every trip. Ask the customer which days they need.' }
 
   // ── stops on the two commute rides (classic path: from resolve_addresses) ──
   if (input.remove_stop === 'morning' || input.remove_stop === 'both') meta.w.stops = []
@@ -722,13 +722,13 @@ export async function planCommute(input: PlanCommuteInput, phone: string): Promi
     }
   }
   live = live.filter(role => legMeta(meta, role).time)
-  if (!live.length) return { ok: false, error: 'NO_RIDES — no ride has a pickup time. For the home ↔ office plan give the work times; for other rides pass them in "rides".' }
+  if (!live.length) return { ok: false, error: 'NO_RIDES — no trip has a pickup time. For the home ↔ office plan give the work times; for other trips pass them in "trips".' }
   // T12: no two rides at the same pickup time on the same day
   const allDaysOf = (role: string) => Array.from(new Set([...legMeta(meta, role).days, ...(base?.[role] ?? [])]))
   for (const a of live) for (const b of live) {
     if (a >= b) continue
     const la = legMeta(meta, a), lb = legMeta(meta, b)
-    if (la.time === lb.time && allDaysOf(a).some(d => allDaysOf(b).includes(d))) return { ok: false, error: `SAME_TIME — two rides at ${ampm(la.time)} on the same day. Ask the customer which time each ride should have (pickup times: ${slots.map(ampm).join(', ')}).` }
+    if (la.time === lb.time && allDaysOf(a).some(d => allDaysOf(b).includes(d))) return { ok: false, error: `SAME_TIME — two trips at ${ampm(la.time)} on the same day. Ask the customer which time each trip should have (pickup times: ${slots.map(ampm).join(', ')}).` }
   }
   // the "or" times of every ride: the nearest other open slots not taken by another ride on a shared day
   for (const role of live) {
@@ -769,12 +769,12 @@ export async function planCommute(input: PlanCommuteInput, phone: string): Promi
     homeH: keepH ? keepH[keepH.length - 1] : (st.home ? await placeWaypoint(st.home, 'destination', sid) : null),
   }
   const spec = specFrom(meta, ends, startYMD)
-  if (!spec.legs.length) return { ok: false, error: 'NO_RIDES — no ride could be built. For the home ↔ office plan the customer needs a saved home and office; for other rides, pass them in "rides" with saved place names.' }
+  if (!spec.legs.length) return { ok: false, error: 'NO_RIDES — no trip could be built. For the home ↔ office plan the customer needs a saved home and office; for other trips, pass them in "trips" with saved place names.' }
   // T12 school rule — every package: a school is a stop, never the start or the end of a plan ride
   const bad = schoolEndLeg(spec.legs)
   if (bad) {
     await say(phone, T.SCHOOL_REFUSAL)
-    return { ok: false, error: 'SCHOOL_END — a plan ride can’t start or end at a school (an adult must be in the car). Code told the customer. The school can be a stop on the way (e.g. home → school → office).', sent: true }
+    return { ok: false, error: 'SCHOOL_END — a plan trip can’t start or end at a school (an adult must be in the car). Code told the customer. The school can be a stop on the way (e.g. home → school → office).', sent: true }
   }
   meta.kmMonth = monthKm(spec)
   if (weekSpec) {
@@ -829,7 +829,7 @@ export function planSummary(spec: ScheduleSpec): string {
     const from = tag(leg?.waypoints?.[0], role === 'w' ? 'home' : 'office'), to = tag(leg?.waypoints?.[leg.waypoints.length - 1], role === 'w' ? 'office' : 'home')
     return `${ampm(l.time)} ${from} → ${to} (${d(l.days)})${l.stops.length ? ` with ${l.stops.length} stop(s)` : ''}`
   })
-  const offRides = rolesOf(m).filter(r => !legMeta(m, r).days.length && (r === 'w' || r === 'h') && legMeta(m, r).time).map(r => r === 'w' ? 'no rides to work' : 'no rides to home')
+  const offRides = rolesOf(m).filter(r => !legMeta(m, r).days.length && (r === 'w' || r === 'h') && legMeta(m, r).time).map(r => r === 'w' ? 'no trips to work' : 'no trips to home')
   return `${m.workStart ? `work ${m.workStart}–${m.workFinish} · ` : ''}${[...parts, ...offRides].join(' · ')}`
 }
 
@@ -913,11 +913,11 @@ export async function sendEditList(phone: string, pendingId: string, spec: Sched
   const now = [m.w.days.length ? ampm(m.w.time) : null, m.h.days.length ? ampm(m.h.time) : null].filter(Boolean).join(' and ')
   await sendSectionList(phone, T.EDIT_ASK, 'Choose', [{ title: 'What to change', rows: [
     { id: `cm_et:${pendingId}`, title: '🕒 Pickup times', description: `Now ${now}` },
-    { id: `cm_ed:${pendingId}`, title: '📅 Remove days or rides', description: 'e.g. no Wednesdays, no Friday evening' },
+    { id: `cm_ed:${pendingId}`, title: '📅 Remove days or trips', description: 'e.g. no Wednesdays, no Friday evening' },
     { id: `cm_es:${pendingId}`, title: '➕ Add a stop', description: 'e.g. school on the way' },
     { id: `cm_ep:${pendingId}`, title: '📍 Home or office', description: 'Change an address' },
   ] }])
-  await remember(phone, `${T.EDIT_ASK} (list: Pickup times · Remove days or rides · Add a stop · Home or office)`, true)
+  await remember(phone, `${T.EDIT_ASK} (list: Pickup times · Remove days or trips · Add a stop · Home or office)`, true)
 }
 
 export async function sendTimesList(phone: string, pendingId: string, spec: ScheduleSpec, rows: Array<{ leg: 'w' | 'h'; time: string; now: boolean; note: string }>): Promise<void> {
@@ -1035,7 +1035,7 @@ export async function changeStartDate(subscriberId: string, phone: string, newYm
     try { await movePlanStart(st.planRef, newYmd) }
     catch (e: any) {
       console.error('[commute] plan start not moved:', e?.message)
-      try { await sendOpsAlert('Commute plan start not moved', st.planRef, `Package start moved to ${newYmd} but the plan's rides were not moved: ${e?.message ?? ''}. Please check rides before ${newYmd}.`) } catch { /* ignore */ }
+      try { await sendOpsAlert('Commute plan start not moved', st.planRef, `Package start moved to ${newYmd} but the plan's trips were not moved: ${e?.message ?? ''}. Please check trips before ${newYmd}.`) } catch { /* ignore */ }
     }
   }
   await say(phone, T.START_MOVED(newYmd, last))

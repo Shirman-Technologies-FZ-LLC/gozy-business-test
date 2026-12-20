@@ -18,7 +18,7 @@ import { gozyIdByPhone } from './gozyId';   // Fix 1
 
 /** The text above the buttons (+ the entrance hint when a place has several doors). Max 1024 chars. */
 export function cardBodyText(model: PreBookingCardModel): string {
-  const base = 'Your ride is ready 👆\nPlease kindly tap *Confirm* to book.'   // AK 20 Nov (review 5.1)
+  const base = 'Your trip is ready 👆\nPlease kindly tap *Confirm* to book.'   // AK 20 Nov (review 5.1)
   const hint = String(model.bodyHint ?? '').trim()
   return (hint ? `${base}\n${hint}` : base).slice(0, 1024)
 }

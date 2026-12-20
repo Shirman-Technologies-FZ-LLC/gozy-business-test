@@ -101,10 +101,10 @@ export async function runNightlyReminder(): Promise<void> {
       return `${numberEmoji(i + 1)} ${dubaiTimeLabel(new Date(t.pickup_at))}${ref} — ${tripLine(t.waypoints)}`;
     });
     const msg =
-      `🌙 Tomorrow, ${dateLabel} — ${count} ${count === 1 ? 'ride' : 'rides'}\n` +
+      `🌙 Tomorrow, ${dateLabel} — ${count} ${count === 1 ? 'trip' : 'trips'}\n` +
       lines.join('\n') +
       `\n\nAll set, ${who} 👍 To change one, just reply with its number — like "1" — ` +
-      `or its ride number. Otherwise there's nothing to do.`;
+      `or its trip number. Otherwise there's nothing to do.`;
     // Build 5 — WhatsApp delivers this only if the customer wrote to us in
     // the last 24 h. If not, send the approved template `routine_tomorrow`
     // and park the full list; followup.ts delivers it on their next reply.
@@ -128,7 +128,7 @@ export async function runNightlyReminder(): Promise<void> {
         const firstFrom = shortTag(Array.isArray(trips[0].waypoints) ? trips[0].waypoints[0] : null);
         await sendTemplate(phone, 'routine_tomorrow', [who, count, dateLabel, dubaiTimeLabel(first), firstFrom]);
         await setPendingFollowup(phone, { kind: 'text', text: msg });
-        await rememberTemplate(phone, `Hi ${who}, you have ${count} gozy rides tomorrow, ${dateLabel} — first pickup ${dubaiTimeLabel(first)} from ${firstFrom}. Reply here and I'll send the full list. 🚗`);
+        await rememberTemplate(phone, `Hi ${who}, you have ${count} gozy trips tomorrow, ${dateLabel} — first pickup ${dubaiTimeLabel(first)} from ${firstFrom}. Reply here and I'll send the full list. 🚗`);
       } catch (e: any) { console.error('[schedule-notify] 8pm template failed:', e?.message); }
       continue;
     }
@@ -220,7 +220,7 @@ export async function sendSundayCardForGroup(
     const rideCount = trows.length;   // B2: the card's footer counts TOKENS now; the caption counts RIDES (one template row = one ride a week)
     const caption =
       `Your week ahead, ${firstName(g.name, g.title)} — routine ${g.group_ref}, ` +
-      `${rideCount} ${rideCount === 1 ? 'ride' : 'rides'}. ` +
+      `${rideCount} ${rideCount === 1 ? 'trip' : 'trips'}. ` +
       `Nothing to do; just reply if anything changes. 📅`;
     // Build 5 — window shut → approved template `routine_week`; the card
     // itself is parked and sent by followup.ts when the customer replies.
@@ -237,7 +237,7 @@ export async function sendSundayCardForGroup(
         const firstPickup = `${WD[firstDow] ?? ''} ${dubaiTimeLabel(dubaiToUtc('2000-01-01', hhmm))} ${tripLine(firstRow.waypoints)}`.trim();
         await sendTemplate(g.phone, 'routine_week', [firstName(g.name, g.title), g.group_ref, weekLabel, rideCount, firstPickup]);
         await setPendingFollowup(g.phone, { kind: 'routine_week', group_ref: g.group_ref });
-        await rememberTemplate(g.phone, `Hi ${firstName(g.name, g.title)}, your gozy routine ${g.group_ref} is set for the week from ${weekLabel} — ${rideCount} rides, first pickup ${firstPickup}. Reply here and I'll send the full week. 📅`);
+        await rememberTemplate(g.phone, `Hi ${firstName(g.name, g.title)}, your gozy routine ${g.group_ref} is set for the week from ${weekLabel} — ${rideCount} trips, first pickup ${firstPickup}. Reply here and I'll send the full week. 📅`);
       } catch (e: any) { console.error('[schedule-notify] Sunday template failed:', e?.message); }
       return;
     }

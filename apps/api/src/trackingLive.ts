@@ -194,7 +194,7 @@ export async function silenceTick(sendOpsAlert: OpsAlert): Promise<number> {
         const ref = x.booking_ref ? String(x.booking_ref) : id.slice(0, 8)
         // The ops-alert door de-duplicates per (problem | ride) for an hour; the
         // minute count in the problem text makes each 10-minute repeat distinct.
-        await sendOpsAlert(`Driver GPS silent ${quiet}`, ref, `${x.driver ?? 'Driver'}: no location for ${quiet} during the ride. Customer link shows "signal lost". Please call the driver.`)
+        await sendOpsAlert(`Driver GPS silent ${quiet}`, ref, `${x.driver ?? 'Driver'}: no location for ${quiet} during the trip. Customer link shows "signal lost". Please call the driver.`)
         sent++
       }
     } catch (e: any) {

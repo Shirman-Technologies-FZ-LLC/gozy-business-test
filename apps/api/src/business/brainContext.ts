@@ -54,7 +54,11 @@ ${own.map(p => `- ${p.label} = ${short(p.address_text)}`).join('\n') || '- none'
 RULES FOR THIS USER:
 1. When they name a company place or an own place (in any language, in their own shorter words), it IS that place: pass its ADDRESS (the text after "=") to resolve_addresses. Never ask for its address.
 2. ANY OTHER PLACE (a company office like "Huawei office in Business Bay", a building, mall, hotel, hospital, airport, area) → call resolve_addresses with the name EXACTLY as the user said it and let the search find it. Never ask for an exact address, building name, pin or link BEFORE searching; ask only when the search cannot find it.
-3. Gozy Business is paid by the company: NEVER mention tokens, balance, km left, packages, prices, top-ups, plans, renewals or Commute Flex.`
+3. Gozy Business is paid by the company: NEVER mention tokens, balance, km left, packages, prices, top-ups, plans, renewals or Commute Flex.
+4. GOZY BUSINESS OVERRIDES — these win over anything written above:
+   - Words: always "trip" (never "ride"), "Driver" (never "your driver"), "cancel" (never "skip"); times in AM/PM, days by name.
+   - No minimum notice: any pickup time is fine, including "now". Ignore any rule above about notice, "earliest pickup" or booking ahead.
+   - No packages, Commute Flex, weekday commute rules, plan sales, family accounts or website checkout for this user.`
 }
 
 /** Is this engine id a company user? (cheap check for the prompt builder) */

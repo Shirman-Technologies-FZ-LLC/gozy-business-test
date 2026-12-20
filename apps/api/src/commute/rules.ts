@@ -77,14 +77,14 @@ export async function commuteRoutineBlock(subscriberId: string, daysOfWeek: numb
 
 /** The Commute Flex rules as gozy must explain them. Code (above) enforces the same rules. */
 export const COMMUTE_RULES = `COMMUTE FLEX RULES (this member, from day one — with or without a commute plan):
-- Monday to Friday are for the weekly plan only (the rides on their plan card — home → office and back, with stops, or any other saved places, T12). Every weekday ride goes INTO the plan (plan_commute), never as a separate booking.
-- Any other ride on a weekday (Mon–Fri) is NOT available. If they ask for one, still use the booking tools as usual: CODE refuses it with the exact words. If they only ASK whether they can, answer: "${T.WEEKDAY_REFUSAL}" and offer a weekend ride.
-- Saturday, Sunday and public holidays: any ride, booked as usual.
-- No ride before the package start date (code checks it).
-- NEVER say on-demand rides are available on weekdays, "anytime" or "any day".`
+- Monday to Friday are for the weekly plan only (the trips on their plan card — home → office and back, with stops, or any other saved places, T12). Every weekday trip goes INTO the plan (plan_commute), never as a separate booking.
+- Any other trip on a weekday (Mon–Fri) is NOT available. If they ask for one, still use the booking tools as usual: CODE refuses it with the exact words. If they only ASK whether they can, answer: "${T.WEEKDAY_REFUSAL}" and offer a weekend trip.
+- Saturday, Sunday and public holidays: any trip, booked as usual.
+- No trip before the package start date (code checks it).
+- NEVER say on-demand trips are available on weekdays, "anytime" or "any day".`
 
 /** For an account with the "any ride, any day" switch on. */
-export const ANY_DAY_RULES = `ANY-DAY ACCOUNT (Commute Flex with the "any ride, any day" switch): this member may book ANY ride on ANY day — Monday to Friday too, and before the package start date. Book on-demand rides and schedules as usual (tokens and km as usual). The commute plan works as usual. Never tell this member that weekdays are reserved for the commute.`
+export const ANY_DAY_RULES = `ANY-DAY ACCOUNT (Commute Flex with the "any trip, any day" switch): this member may book ANY trip on ANY day — Monday to Friday too, and before the package start date. Book on-demand trips and schedules as usual (tokens and km as usual). The commute plan works as usual. Never tell this member that weekdays are reserved for the commute.`
 
 /** Commute Flex member? + the switch. null = not Commute Flex (or the read failed → no rules text added). */
 export async function commuteRulesFor(subscriberId: string): Promise<{ anyDay: boolean } | null> {

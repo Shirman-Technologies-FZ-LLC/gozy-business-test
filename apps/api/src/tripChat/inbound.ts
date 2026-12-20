@@ -74,8 +74,8 @@ async function sendConnected(from: string, trip: TripRow): Promise<void> {
 function notOpenText(reason: string, trip: TripRow | null): string {
   if (reason === 'started' && trip) return `You’re in the car with ${trip.driver_first} now — just tell him directly 🙂 I’m here for anything else.`
   if (reason === 'db' || reason === 'race') return TRY_AGAIN
-  if (reason === 'wrong_customer' || reason === 'not_found') return 'That ride isn’t on this number. Anything I can help with?'
-  if (reason === 'before_t15') return 'Your driver’s details are on their way — the chat opens with them 🙏'
+  if (reason === 'wrong_customer' || reason === 'not_found') return 'That trip isn’t on this number. Anything I can help with?'
+  if (reason === 'before_t15') return 'Driver’s details are on their way — the chat opens with them 🙏'
   if (reason === 'no_driver' || reason === 'driver_changed') return DRIVER_CHANGED
   return RIDE_FINISHED
 }

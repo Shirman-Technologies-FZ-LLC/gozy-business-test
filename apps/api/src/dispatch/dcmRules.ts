@@ -226,7 +226,7 @@ export function evaluateDay<P>(
     if (!r.driverId) {
       issues.push({ level: 'red', code: 'no_driver', text: 'no driver' })
     } else if (r.ghost) {
-      issues.push({ level: 'red', code: 'nobody_fits', text: `nobody can take this ride — still with ${d ? d.name : 'its old driver'} until you move it` })
+      issues.push({ level: 'red', code: 'nobody_fits', text: `nobody can take this trip — still with ${d ? d.name : 'its old driver'} until you move it` })
     } else {
       if (!d) issues.push({ level: 'red', code: 'driver_inactive', text: 'driver is not active' })
       else if (d.off) issues.push({ level: 'red', code: 'driver_off', text: `${d.name} is off that day` })

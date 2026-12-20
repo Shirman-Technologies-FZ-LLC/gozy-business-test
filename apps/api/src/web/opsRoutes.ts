@@ -164,7 +164,7 @@ export function registerOpsRoutes(app: Hono): void {
   post('/api/ops/plan/run', async (b, by) => {
     if (b.day !== undefined && !isDay(str(b.day))) return { ok: false, error: 'day must be YYYY-MM-DD' }
     // DCM Board "Auto-assign day": say plainly when the planner will not touch that day
-    if (b.day && dayBelongsToEngine(str(b.day))) return { ok: false, error: 'today, and tomorrow after 17:00, are not re-planned — move rides by hand' }
+    if (b.day && dayBelongsToEngine(str(b.day))) return { ok: false, error: 'today, and tomorrow after 17:00, are not re-planned — move trips by hand' }
     resetPlanConfig()                                                   // ops may have flipped a switch a second ago
     const dry = (await setting('plan_enabled', 'on')) === 'off'
     try {
@@ -198,7 +198,7 @@ export function registerOpsRoutes(app: Hono): void {
         subscriber_id: /^[0-9a-f-]{36}$/i.test(c.req.query('subscriber_id') ?? '') ? c.req.query('subscriber_id') : undefined,
       })
       return c.json({ ok: true, rides })
-    } catch (e: any) { console.error('[ops] list rides failed:', e?.message); return c.json({ ok: false, error: 'server error' }, 500) }
+    } catch (e: any) { console.error('[ops] list trips failed:', e?.message); return c.json({ ok: false, error: 'server error' }, 500) }
   })
 
   app.get('/api/ops/plans/:ref', async (c) => {
@@ -574,16 +574,16 @@ export async function opsDriverStatus(driverId: string, status: string, by: stri
   if (status === 'active') {
     await db.execute(sql`update drivers set status = 'active' where id = ${driverId}::uuid`)
     driverLog('status', { by, id: driverId, to: 'active' })
-    return { ok: true, message: 'active again — he gets rides and his app works', released: 0, today: 0 }
+    return { ok: true, message: 'active again — he gets trips and his app works', released: 0, today: 0 }
   }
   const busy = rowsOf(await db.execute(sql`select 1 from bookings where driver_id = ${driverId}::uuid and status in ${UNDER_WAY_SQL} limit 1`))
-  if (busy.length) return { ok: false, error: 'he has a ride under way — try again when it is finished' }
+  if (busy.length) return { ok: false, error: 'he has a trip under way — try again when it is finished' }
 
   if (status === 'suspended') {
     await db.execute(sql`update drivers set status = 'suspended' where id = ${driverId}::uuid`)
     const rel = await releaseRides(driverId)
     driverLog('status', { by, id: driverId, to: 'suspended', ...rel })
-    return { ok: true, message: `suspended — ${rel.released} coming ride${rel.released === 1 ? ' needs' : 's need'} another driver`, ...rel }
+    return { ok: true, message: `suspended — ${rel.released} coming trip${rel.released === 1 ? ' needs' : 's need'} another driver`, ...rel }
   }
   // removed: the row first (if the database refuses, nothing else happens), then his login
   const note = JSON.stringify({ removed_phone: d.phone ?? '', removed_at: new Date().toISOString(), removed_by: by })
@@ -600,7 +600,7 @@ export async function opsDriverStatus(driverId: string, status: string, by: stri
   await db.execute(sql`delete from driver_devices where driver_id = ${driverId}::uuid`).catch(() => {})
   const rel = await releaseRides(driverId)
   driverLog('status', { by, id: driverId, to: 'removed', login_left: loginLeft, ...rel }, !loginLeft)
-  return { ok: true, message: `removed — ${rel.released} coming ride${rel.released === 1 ? ' needs' : 's need'} another driver`
+  return { ok: true, message: `removed — ${rel.released} coming trip${rel.released === 1 ? ' needs' : 's need'} another driver`
     + (loginLeft ? '. His app login could not be deleted — delete it in Supabase → Authentication (it no longer works).' : ''), ...rel }
 }
 

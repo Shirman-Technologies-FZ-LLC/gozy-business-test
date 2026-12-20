@@ -237,7 +237,7 @@ async function noShowCharges(): Promise<number> {
          where id = ${b.id}::uuid`)
       return true
     })
-    if (ok) { n++; console.log(`[wait-charges] no-show ${b.booking_ref}: ${total} ride total, ${take} taken now`) }
+    if (ok) { n++; console.log(`[wait-charges] no-show ${b.booking_ref}: ${total} trip total, ${take} taken now`) }
   }
   return n
 }

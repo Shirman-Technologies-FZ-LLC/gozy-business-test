@@ -552,13 +552,13 @@ export function registerReminderWorker(): void {
           // Build 5b — customer quiet for 24 h → WhatsApp blocks the text; send the approved template instead.
           if (!(await isWindowOpen(subscriber.phone))) {
             const route = await buildRouteLabel(gext.waypoints, booking.subscriber_id as string | null)
-            await sendTemplate(subscriber.phone, 'ride_tomorrow', [name, formatTime(pickup), route || 'your ride'])
+            await sendTemplate(subscriber.phone, 'ride_tomorrow', [name, formatTime(pickup), route || 'your trip'])
             break
           }
           await sendWhatsAppMessage(
             subscriber.phone,
             `Good ${getTimeOfDay(pickup)}, ${name}. ` +
-            `Tomorrow's ${formatTime(pickup)} ride is confirmed. 📅\n` +
+            `Tomorrow's ${formatTime(pickup)} trip is confirmed. 📅\n` +
             (driver
               ? `${driver.name} driving — ${driver.vehicle_model}, plate ${driver.vehicle_plate}.`
               : 'Driver will be assigned shortly.') +
@@ -582,17 +582,17 @@ export function registerReminderWorker(): void {
             const route = await buildRouteLabel(gext.waypoints, booking.subscriber_id as string | null)
             // AK 20 Nov: the short template `ride_soon_short` ("Your ride is in about an hour ⏰ / Pickup at *07:45 AM* · Home → Office 📍").
             // Not approved yet / refused → the old `ride_soon`, exactly as before.
-            try { await sendTemplate(subscriber.phone, 'ride_soon_short', [formatTime(pickup), route || 'your ride']) }
+            try { await sendTemplate(subscriber.phone, 'ride_soon_short', [formatTime(pickup), route || 'your trip']) }
             catch (e: any) {
               console.warn('[ReminderQueue] ride_soon_short not sent, old template instead:', e?.message)
               const who = driver ? `${firstName(driver.name)}, ${driver.vehicle_model ?? ''}`.replace(/,\s*$/, '') : 'being confirmed now'
-              await sendTemplate(subscriber.phone, 'ride_soon', [name, formatTime(pickup), route || 'your ride', who])
+              await sendTemplate(subscriber.phone, 'ride_soon', [name, formatTime(pickup), route || 'your trip', who])
             }
             break
           }
           const oneHourText =
             `${name} — ${formatTime(pickup)} pickup in about an hour. ⏰\n` +
-            (driver ? `${driver.name} is heading your way soon.` : 'Your driver is preparing now.')
+            (driver ? `${driver.name} is heading your way soon.` : 'Driver is preparing now.')
           if (groupRef) {
             try {
               await sendConfirmedCard(
@@ -635,14 +635,14 @@ export function registerReminderWorker(): void {
           // Build 5b — window shut → template with the live link (card/text would be blocked).
           if (!(await isWindowOpen(subscriber.phone))) {
             const route = await buildRouteLabel(gext.waypoints, booking.subscriber_id as string | null)
-            const who = driver ? firstName(driver.name) : 'your driver'
+            const who = driver ? firstName(driver.name) : 'Driver'
             // AK 20 Nov: the quiet customer gets the same driver card, as the t15_driver_card template; old text template only if that cannot go.
             let cardSent = false
             if (currentDriverId) {
               try { await sendArrivalCard(subscriber.phone, currentDriverId, booking.tracking_token, pickup, route, bookingId, { templateOnly: true }); cardSent = true }
               catch (e: any) { console.warn('[ReminderQueue] T-15 card template not sent (quiet customer), old template:', e?.message) }
             }
-            if (!cardSent) await sendTemplate(subscriber.phone, 'driver_on_the_way', [name, who, formatTime(pickup), route || 'your ride', trackingLink])
+            if (!cardSent) await sendTemplate(subscriber.phone, 'driver_on_the_way', [name, who, formatTime(pickup), route || 'your trip', trackingLink])
             if (!currentDriverId) return 'no_driver'
             await markT15Sent(bookingId)   // Build 24a: the customer can only reach the chat by replying (template quick replies come later)
             break
@@ -664,7 +664,7 @@ export function registerReminderWorker(): void {
               subscriber.phone,
               !currentDriverId
                 ? t15DelayText(formatTime(pickup))                 // no driver yet: the delay line only (AK 20 Nov)
-                : (driver ? `${driver.name} is on the way. ${driver.vehicle_model} · ${driver.vehicle_plate}` : 'Your driver is on the way.') +
+                : (driver ? `${driver.name} is on the way. ${driver.vehicle_model} · ${driver.vehicle_plate}` : 'Driver is on the way.') +
                   (routeLabel ? `\n${routeLabel}` : '') +
                   `\n\nTrack here: ${trackingLink} 🗺️`,
             )
@@ -702,7 +702,7 @@ export function registerReminderWorker(): void {
             let cardSent = false   // AK 20 Nov: same driver card as the template; old text template only if that cannot go
             try { await sendArrivalCard(subscriber.phone, currentDriverId, booking.tracking_token, pickup, route, bookingId, { templateOnly: true }); cardSent = true }
             catch (e: any) { console.warn('[ReminderQueue] T-15 card template not sent (quiet customer), old template:', e?.message) }
-            if (!cardSent) await sendTemplate(subscriber.phone, 'driver_on_the_way', [name, driver ? firstName(driver.name) : 'your driver', formatTime(pickup), route || 'your ride', buildTrackingLink(booking.tracking_token)])
+            if (!cardSent) await sendTemplate(subscriber.phone, 'driver_on_the_way', [name, driver ? firstName(driver.name) : 'Driver', formatTime(pickup), route || 'your trip', buildTrackingLink(booking.tracking_token)])
             await markT15Sent(bookingId)   // Build 24a
             break
           }
@@ -713,7 +713,7 @@ export function registerReminderWorker(): void {
             console.warn('[ReminderQueue] late arrival card failed, text fallback:', cardErr?.message)
             await sendWhatsAppMessage(
               subscriber.phone,
-              (driver ? `${driver.name} is on the way. ${driver.vehicle_model} · ${driver.vehicle_plate}` : 'Your driver is on the way.') +
+              (driver ? `${driver.name} is on the way. ${driver.vehicle_model} · ${driver.vehicle_plate}` : 'Driver is on the way.') +
               (routeLabel ? `\n${routeLabel}` : '') +
               `\n\nTrack here: ${buildTrackingLink(booking.tracking_token)} 🗺️`,
             )
@@ -744,8 +744,8 @@ export function registerReminderWorker(): void {
         case 'rating-prompt':
           await sendWhatsAppMessage(
             subscriber.phone,
-            `How was your ride${driver ? ` with ${driver.name}` : ''}? 🙏\n` +
-            `Reply 1–5 to rate your driver.`,
+            `How was your trip${driver ? ` with ${driver.name}` : ''}? 🙏\n` +
+            `Reply 1–5 to rate Driver.`,
           )
           break
       }

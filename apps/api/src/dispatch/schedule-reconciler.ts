@@ -228,13 +228,13 @@ async function watchdog(): Promise<void> {
   // open, the ops_alert template when shut). One line per ride, refs only.
   if (overdue.length) {
     await sendOpsAlert(
-      `${overdue.length} routine ride(s) never created`,
+      `${overdue.length} routine trip(s) never created`,
       overdue.map((r: any) => `${r.group_ref} @ ${dubaiHHMM(r.pickup_at)}`).join(', '),
       'check the schedule engine');
   }
   if (unassigned.length) {
     await sendOpsAlert(
-      `${unassigned.length} ride(s) unassigned in next ${NEAR_TERM_UNASSIGNED_MIN} min`,
+      `${unassigned.length} trip(s) unassigned in next ${NEAR_TERM_UNASSIGNED_MIN} min`,
       unassigned.map((r: any) => `${r.booking_ref} @ ${dubaiHHMM(r.scheduled_for)}`).join(', '),
       'assign drivers');
   }

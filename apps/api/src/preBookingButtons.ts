@@ -146,12 +146,12 @@ async function routeButton(subscriberId: string, from: string, buttonId: string)
     // "Kept" line, so the customer can always cancel later.
     const bookingId = buttonId.slice('cancel_ride_keep:'.length)
     try {
-      await sendButtons(from, 'Kept 👍 Your ride is on.', [{ id: `cancel_ride:${bookingId}`, title: 'Cancel' }])
+      await sendButtons(from, 'Kept 👍 Your trip is on.', [{ id: `cancel_ride:${bookingId}`, title: 'Cancel' }])
     } catch (e: any) {
       console.warn('[preBookingButton] keep+button failed, plain text:', e?.message)
-      await sendWhatsAppMessage(from, 'Kept 👍 Your ride is on.')
+      await sendWhatsAppMessage(from, 'Kept 👍 Your trip is on.')
     }
-    await remember(from, 'Kept 👍 Your ride is on.')
+    await remember(from, 'Kept 👍 Your trip is on.')
     return
   }
   if (buttonId.startsWith('cancel_ride:')) {
@@ -175,7 +175,7 @@ async function routeButton(subscriberId: string, from: string, buttonId: string)
     if (buttonId === 'edit_booking') {
       const reply = await handleMessage(
         from,
-        '[System: the subscriber tapped Edit on their confirmed ride card. Ask them what they’d like to change — pickup, drop-off, stops, or time — then help them update it.]',
+        '[System: the subscriber tapped Edit on their confirmed trip card. Ask them what they’d like to change — pickup, drop-off, stops, or time — then help them update it.]',
       )
       if (reply && reply.trim()) await sendWhatsAppMessage(from, reply)
       return
@@ -198,7 +198,7 @@ async function routeButton(subscriberId: string, from: string, buttonId: string)
       .set({ status: 'cancelled' })
       .where(eq(pending_bookings.id, pending.id))
     await sayAndRemember(from, 'No problem — I’ve cancelled that. Let me know whenever you’d like to book. 🙂')
-    await remember(from, 'That ride request is cancelled — nothing is booked and nothing is pending.')
+    await remember(from, 'That trip request is cancelled — nothing is booked and nothing is pending.')
     return
   }
 
@@ -214,7 +214,7 @@ async function routeButton(subscriberId: string, from: string, buttonId: string)
   }
 
   if (pending.booking_id) {
-    await sendWhatsAppMessage(from, 'You’re all set — that ride is already booked. ✅')
+    await sendWhatsAppMessage(from, 'You’re all set — that trip is already booked. ✅')
     return
   }
 
@@ -320,7 +320,7 @@ async function routeButton(subscriberId: string, from: string, buttonId: string)
     }
     // Memory: the request is closed — booked. (ref + when, so the assistant can answer "what do I have?")
     const whenText = String(result.scheduled_for_dubai ?? (pending as any).when_label ?? '').trim()
-    await remember(from, `Booked ✅${whenText ? ` Your ride for ${whenText} is confirmed` : ' Your ride is confirmed'} — nothing else is pending.`)
+    await remember(from, `Booked ✅${whenText ? ` Your trip for ${whenText} is confirmed` : ' Your trip is confirmed'} — nothing else is pending.`)
   } catch (err: any) {
     await db.update(pending_bookings)
       .set({ status: 'cancelled' })
@@ -343,10 +343,10 @@ async function loadOwnBooking(bookingId: string, subscriberId: string): Promise<
 
 async function quoteCancel(subscriberId: string, from: string, bookingId: string): Promise<void> {
   const b = await loadOwnBooking(bookingId, subscriberId)
-  if (!b) { await sendWhatsAppMessage(from, 'I couldn’t find that ride. Tell me which one and I’ll help. 🙂'); return }
+  if (!b) { await sendWhatsAppMessage(from, 'I couldn’t find that trip. Tell me which one and I’ll help. 🙂'); return }
   const r = await cancelRideWithCharge(bookingId, { quoteOnly: true })
   if (!r.ok) { await sendWhatsAppMessage(from, r.reason); return }
-  if (r.already) { await sendWhatsAppMessage(from, 'That ride is already cancelled. ✅'); return }
+  if (r.already) { await sendWhatsAppMessage(from, 'That trip is already cancelled. ✅'); return }
   // P1: one open question at a time — an older skip / plan question is closed,
   // so a typed "yes" can only answer THIS card.
   try { await db.execute(sql`update plan_actions set status = 'expired', done_at = now() where subscriber_id = ${subscriberId}::uuid and status = 'quoted'`) }
@@ -364,7 +364,7 @@ async function quoteCancel(subscriberId: string, from: string, bookingId: string
   try {
     await sendButtons(from, text, [
       { id: `cancel_ride_yes:${bookingId}:${r.charge}`, title: 'Yes, cancel' },
-      { id: `cancel_ride_keep:${bookingId}`, title: 'Keep my ride' },
+      { id: `cancel_ride_keep:${bookingId}`, title: 'Keep my trip' },
     ])
   } catch (e: any) {
     console.warn('[preBookingButton] cancel quote buttons failed:', e?.message)
@@ -384,17 +384,17 @@ export async function sendCancelQuote(subscriberId: string, from: string, bookin
 async function doCancel(subscriberId: string, from: string, bookingId: string, quoted: number): Promise<void> {
   forgetCancelQuote(from)   // a re-quote below re-opens it
   const b = await loadOwnBooking(bookingId, subscriberId)
-  if (!b) { await sendWhatsAppMessage(from, 'I couldn’t find that ride. Tell me which one and I’ll help. 🙂'); return }
+  if (!b) { await sendWhatsAppMessage(from, 'I couldn’t find that trip. Tell me which one and I’ll help. 🙂'); return }
   // The price is judged at THIS moment. If it went up since the quote (the
   // customer waited past a band), say the new price and ask again.
   const now = await cancelRideWithCharge(bookingId, { quoteOnly: true })
   if (!now.ok) { await sendWhatsAppMessage(from, now.reason); return }
-  if (now.already) { await sendWhatsAppMessage(from, 'That ride is already cancelled. ✅'); return }
+  if (now.already) { await sendWhatsAppMessage(from, 'That trip is already cancelled. ✅'); return }
   if (Number.isFinite(quoted) && now.charge > quoted) return quoteCancel(subscriberId, from, bookingId)
 
   const r = await cancelRideWithCharge(bookingId)
   if (!r.ok) { await sendWhatsAppMessage(from, r.reason); return }
-  if (r.already) { await sendWhatsAppMessage(from, 'That ride is already cancelled. ✅'); return }
+  if (r.already) { await sendWhatsAppMessage(from, 'That trip is already cancelled. ✅'); return }
   // Confirmed wording (AK, 28 Oct) + the balance after the charge.
   noteRealCancel(from)   // P1: the AI guard knows this cancel is real
   const line = r.charge === 0 ? 'Cancelled. No charge.' : `Cancelled. It was ${chargeWords(r.charge)}.`
@@ -429,9 +429,9 @@ export async function answerTypedCancelReply(from: string, text: string): Promis
   if (no) {
     forgetCancelQuote(from)
     try {
-      await sendButtons(from, 'Kept 👍 Your ride is on.', [{ id: `cancel_ride:${q.bookingId}`, title: 'Cancel' }])
+      await sendButtons(from, 'Kept 👍 Your trip is on.', [{ id: `cancel_ride:${q.bookingId}`, title: 'Cancel' }])
     } catch {
-      await sendWhatsAppMessage(from, 'Kept 👍 Your ride is on.')
+      await sendWhatsAppMessage(from, 'Kept 👍 Your trip is on.')
     }
     return true
   }

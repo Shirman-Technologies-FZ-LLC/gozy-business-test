@@ -219,10 +219,10 @@ export async function buildConfirmedCardModel(
     when_label,
     rows,
     driver: drv ? {
-      name: String(drv.name ?? 'Your driver'),
+      name: String(drv.name ?? 'Driver'),
       carLine: carLine || String(drv.vehicle_model ?? ''),
       plate: String(drv.vehicle_plate ?? ''),
-    } : { name: 'Your driver', carLine: 'Being confirmed', plate: '' },
+    } : { name: 'Driver', carLine: 'Being confirmed', plate: '' },
     faceDataUri,
     carDataUri,
     bookingRef,
@@ -250,7 +250,7 @@ export async function sendConfirmedCard(
     // start when THIS card is sent — a normal ride's card or the 1-hour-before
     // card of a schedule ride alike. The moment is stamped on the booking
     // (green_card_at) and the cancel rule reads it.
-    const body = 'Your ride is booked ✅ Free to cancel for the next 5 minutes ⏱️ — after that a charge applies.';
+    const body = 'Your trip is booked ✅ Free to cancel for the next 5 minutes ⏱️ — after that a charge applies.';
     // Stamp first (the card is rendered and uploaded by now), so the window
     // starts even if WhatsApp rejects the message and the text fallback goes
     // out instead — a ride must never stay free-to-cancel forever.

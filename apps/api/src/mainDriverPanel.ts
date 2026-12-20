@@ -69,7 +69,7 @@ export async function loadMainDriverPanel(subscriberId: string): Promise<MainDri
 
     return {
       driver: {
-        name: String(drv.name ?? 'Your driver'),
+        name: String(drv.name ?? 'Driver'),
         carLine: carLine || String(drv.vehicle_model ?? ''),
         plate: String(drv.vehicle_plate ?? ''),
       },

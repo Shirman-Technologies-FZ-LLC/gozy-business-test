@@ -209,9 +209,9 @@ async function classifyBookingIntent(text: string, history: any[]): Promise<Book
       },
     }
 
-    const sys = `You classify a Gozy (Dubai ride service) customer's LATEST message about booking. Return ONLY via submit_intent — never write prose.
+    const sys = `You classify a Gozy (Dubai trip service) customer's LATEST message about booking. Return ONLY via submit_intent — never write prose.
 Judge by MEANING, not keywords: "make a schedule", "plan my Sunday", "8am home to office, 12 office to X..." = schedule; "every weekday", "each morning" = routine; a single one-off trip = single.
-MULTI-STOP IS SINGLE. One outing that leaves at ONE time and visits several places in a row — "pick me up at 8, go to A then B then C then home" — is a SINGLE multi-stop ride (kind:"single"), NOT a schedule. Return ONE leg: pickup = the FIRST place, dropoff = the LAST place. The tell: a SCHEDULE gives a DIFFERENT time for each trip ("8am home→office, 12pm office→mall"); a MULTI-STOP trip has ONE pickup time and chains the places with "then".
+MULTI-STOP IS SINGLE. One outing that leaves at ONE time and visits several places in a row — "pick me up at 8, go to A then B then C then home" — is a SINGLE multi-stop trip (kind:"single"), NOT a schedule. Return ONE leg: pickup = the FIRST place, dropoff = the LAST place. The tell: a SCHEDULE gives a DIFFERENT time for each trip ("8am home→office, 12pm office→mall"); a MULTI-STOP trip has ONE pickup time and chains the places with "then".
 "Book the same again" / "the same booking I just told you" / "same as before" = the customer wants the trip discussed just above booked again: kind:"single" with that trip's places and time (from the conversation). That IS a request, not an acknowledgement.
 CRITICAL — SCOPE TO THE LATEST MESSAGE. Only classify what the LATEST customer message is asking for. If the latest message is NOT itself making or changing a trip request — a greeting, "thanks", "ok", "cool", "yes"/"no" on its own, an acknowledgement, or a reply that does not add a new trip — return kind:"other", legs:[], complete:false. Do NOT restate or re-emit a plan that was already discussed earlier in the conversation just because it appears in the history. A plan already turned into a card is DONE — do not return it again.
 ${buildDateReference()}`
@@ -370,7 +370,7 @@ export class ClaudeAdapter implements AIAdapter {
 - Call them: ${callName(sub.name, sub.title)}   ← always address the customer exactly like this (title + first name). Never the title alone.
 - Status: ${sub.status}
 - Package ID: ${sub.package_id ?? 'not set'}
-- Balance: ${tokenNumber(Number((sub as any).tokens_remaining ?? sub.rides_remaining ?? 0))} tokens + ${sub.km_remaining ?? 0} km   ← say it exactly like this ("21 tokens + 283 km"). 1 ride = 1 token, each stop on the way = 0.5 token; each token comes with 20 km.
+- Balance: ${tokenNumber(Number((sub as any).tokens_remaining ?? sub.rides_remaining ?? 0))} tokens + ${sub.km_remaining ?? 0} km   ← say it exactly like this ("21 tokens + 283 km"). 1 trip = 1 token, each stop on the way = 0.5 token; each token comes with 20 km.
 - Gozy ID: ${(sub as any).member_ref ? String((sub as any).member_ref) : 'not assigned'}   ← the customer's gozy ID. When they ask for their ID, give THIS one.
 - Subscriber ID: ${sub.id}   ← internal database id for tool calls ONLY. NEVER show it to the customer.`
 
@@ -430,9 +430,9 @@ export class ClaudeAdapter implements AIAdapter {
           systemWithContext += `\n\nOPEN SCHEDULE CARD — the customer is working on this card right now. Nothing is booked until they tap Confirm.\n`
             + describeCard(_open.spec)
             + `\n\nRULES FOR THE OPEN CARD:\n`
-            + `1. A change (an entrance, a time, a stop, a place) changes ONLY that part of THAT ride. Every other ride keeps its time and places.\n`
-            + `2. To show the change, call preview_routine with ALL the rides above (resolve_addresses once PER RIDE, each ride its own cache_id). Never merge two rides into one. Never leave a ride out unless the customer asked to remove it (then remove_rides: true).\n`
-            + `3. A question about the card (which entrances, what time, which ride) is ANSWERED in words first. Send the new card only after the customer has chosen.\n`
+            + `1. A change (an entrance, a time, a stop, a place) changes ONLY that part of THAT trip. Every other trip keeps its time and places.\n`
+            + `2. To show the change, call preview_routine with ALL the trips above (resolve_addresses once PER TRIP, each trip its own cache_id). Never merge two trips into one. Never leave a trip out unless the customer asked to remove it (then remove_rides: true).\n`
+            + `3. A question about the card (which entrances, what time, which trip) is ANSWERED in words first. Send the new card only after the customer has chosen.\n`
             + `4. If the customer says the card is wrong, read it back from this list and ask what to change.`
         }
       } catch (e: any) { console.warn('[claude] open schedule card context failed:', e?.message) }
@@ -450,7 +450,7 @@ export class ClaudeAdapter implements AIAdapter {
         const lines = (rows as any[])
           .map(r => `- ${String(r.name)}: ${Number(r.tokens)} tokens + ${(Number(r.tokens) * 20).toLocaleString('en-US')} km a month${Number(r.seats ?? 1) > 1 ? ` · up to ${Number(r.seats)} people on one account` : ''}`)
         systemWithContext += lines.length
-          ? `\n\nCURRENT PACKAGES (live; quote ONLY these, NEVER a price — prices are at gozy.ai). 1 ride = 1 token, each stop on the way = 0.5 token; each token comes with 20 km. Extra tokens come in packs of 5 and 10 at gozy.ai:\n${lines.join('\n')}`
+          ? `\n\nCURRENT PACKAGES (live; quote ONLY these, NEVER a price — prices are at gozy.ai). 1 trip = 1 token, each stop on the way = 0.5 token; each token comes with 20 km. Extra tokens come in packs of 5 and 10 at gozy.ai:\n${lines.join('\n')}`
           : `\n\nCURRENT PACKAGES: none listed right now — say the current packages are at gozy.ai. Never invent tokens or a price.`
       } catch (e: any) {
         console.warn('[claude] packages context load failed:', e?.message)
@@ -467,7 +467,7 @@ export class ClaudeAdapter implements AIAdapter {
       // The commute plan is made ONLY by plan_commute (code picks the slots and sends the card).
       try {
         const cst = await loadCommuteState(sub.id)
-        if (cst?.isCommute && (cst.planRef || cst.pending)) { try { _ridesText = await commuteRidesText(cst) } catch (e: any) { console.warn('[claude] current rides not read:', e?.message) } }
+        if (cst?.isCommute && (cst.planRef || cst.pending)) { try { _ridesText = await commuteRidesText(cst) } catch (e: any) { console.warn('[claude] current trips not read:', e?.message) } }
         if (cst?.isCommute && !cst.planRef) {
           _commuteSetup = true
           _commuteHadBoth = !!cst.home && !!cst.office
@@ -476,34 +476,34 @@ export class ClaudeAdapter implements AIAdapter {
           _commuteMissing = miss
           systemWithContext += `\n\nCOMMUTE SETUP (Commute Flex, no commute plan yet):
 - Home: ${cst.home ? 'saved' : 'MISSING'} · Office: ${cst.office ? 'saved' : 'MISSING'} · commute card waiting for Confirm: ${cst.pending ? 'YES' : 'no'}
-- EVERY weekday ride of this member is part of ONE weekly plan, set ONLY with plan_commute. NEVER preview_routine for a weekday ride.
+- EVERY weekday trip of this member is part of ONE weekly plan, set ONLY with plan_commute. NEVER preview_routine for a weekday trip.
 - Work times ("I start at 9 and finish at 6", "9 to 6", a voice note) → plan_commute with work_start / work_finish (24-hour HH:MM). These are WORK times, not pickup times: code picks the pickup slots (home → office, office → home).
-- ONE FORM: the plan is a LIST OF RIDES — every ride = pickup time · from → stops → to (SAVED place names: home, office, school, gym …) · its days. The customer writes their rides ("7:45 home to school then office, 3:45 office to school then home", "7:30 PM home to gym Mon and Wed") → plan_commute with "rides" = the whole list. Rides may differ by day ("school stop Mon–Thu, Friday no school" = one ride Mon–Thu with the stop + one ride Fri without, same time). Any places, any number of rides. A place that is not saved → ask for it (a place name, an address or a location pin), save it with save_subscriber_place, then call plan_commute again with the same rides. A school is only ever a STOP (never from / to): code refuses and tells the customer.
+- ONE FORM: the plan is a LIST OF TRIPS — every trip = pickup time · from → stops → to (SAVED place names: home, office, school, gym …) · its days. The customer writes their trips ("7:45 home to school then office, 3:45 office to school then home", "7:30 PM home to gym Mon and Wed") → plan_commute with "trips" = the whole list. Trips may differ by day ("school stop Mon–Thu, Friday no school" = one trip Mon–Thu with the stop + one trip Fri without, same time). Any places, any number of trips. A place that is not saved → ask for it (a place name, an address or a location pin), save it with save_subscriber_place, then call plan_commute again with the same trips. A school is only ever a STOP (never from / to): code refuses and tells the customer.
 - "You choose", "up to you", "whatever works", "your choice" about the times → NEVER say you can't pick: if their work start and finish times are already in this chat → plan_commute with them (code picks the best pickup times); if not → ask exactly: "Sure 😊 Just tell me when you start and finish work, and I'll pick the best pickup times for you."   ← T8
-${miss.length ? `- ${miss.join(' and ')} missing → ONLY when the customer talks about the commute / work times ("set up my commute plan"): call plan_commute — code asks for ONE place at a time (${miss[0]} first). When they send it, save it with save_subscriber_place (label "${miss[0]}") as usual, then write NOTHING: code says it is saved and asks the next step. Call plan_commute again only when they give their work times. Other requests (a ride, a question) follow the ${_cfRules?.anyDay ? 'ANY-DAY ACCOUNT' : 'COMMUTE FLEX RULES'} above.` : ''}
-${cst.pending ? `- A commute card is waiting. CURRENT RIDES (the card):
+${miss.length ? `- ${miss.join(' and ')} missing → ONLY when the customer talks about the commute / work times ("set up my commute plan"): call plan_commute — code asks for ONE place at a time (${miss[0]} first). When they send it, save it with save_subscriber_place (label "${miss[0]}") as usual, then write NOTHING: code says it is saved and asks the next step. Call plan_commute again only when they give their work times. Other requests (a trip, a question) follow the ${_cfRules?.anyDay ? 'ANY-DAY ACCOUNT' : 'COMMUTE FLEX RULES'} above.` : ''}
+${cst.pending ? `- A commute card is waiting. CURRENT TRIPS (the card):
 ${_ridesText ?? '(none)'}
-- Any change ("no Wednesdays", "no Friday evening", "pick me up at 7:30", "earlier", a stop, a new home/office, "add a ride …", "remove the gym ride") → plan_commute with "rides" = the WHOLE list after the change: copy every unchanged ride exactly, change only what they asked (after save_subscriber_place for a new place). Never send only the changed ride. "Confirm" → tell them to tap ✅ Confirm on the card.` : ''}
+- Any change ("no Wednesdays", "no Friday evening", "pick me up at 7:30", "earlier", a stop, a new home/office, "add a trip …", "remove the gym trip") → plan_commute with "trips" = the WHOLE list after the change: copy every unchanged trip exactly, change only what they asked (after save_subscriber_place for a new place). Never send only the changed trip. "Confirm" → tell them to tap ✅ Confirm on the card.` : ''}
 - "Change my start date to …" → change_start_date. After plan_commute / change_start_date write NOTHING: code replies.`
         } else if (cst?.isCommute && cst.planRef) {
           // B3 (AK, 1 Nov): the weekly cycle
           _commutePlan = true
           _commuteCardWaiting = !!cst.pending
           systemWithContext += `\n\nCOMMUTE PLAN (Commute Flex, plan ${cst.planRef}):
-${_cfRules?.anyDay ? '- ANY-DAY ACCOUNT: other rides on any day, booked as usual (see above). A ride with a place and a time ("pick me up from school at 3 PM") is a NEW on-demand ride → resolve_addresses + preview_booking. plan_request "change_ride" only when they speak of their commute ride / their plan.' : '- Mon–Fri are for the commute. Another ride on a weekday is refused by CODE: use the booking tools as usual and code answers. Saturday, Sunday and public holidays: book as usual.'}
-- CURRENT RIDES (the plan; ONE FORM — the plan is this list, every ride = time · from → stops → to · days):
+${_cfRules?.anyDay ? '- ANY-DAY ACCOUNT: other trips on any day, booked as usual (see above). A trip with a place and a time ("pick me up from school at 3 PM") is a NEW on-demand trip → resolve_addresses + preview_booking. plan_request "change_ride" only when they speak of their commute trip / their plan.' : '- Mon–Fri are for the commute. Another trip on a weekday is refused by CODE: use the booking tools as usual and code answers. Saturday, Sunday and public holidays: book as usual.'}
+- CURRENT TRIPS (the plan; ONE FORM — the plan is this list, every trip = time · from → stops → to · days):
 ${_ridesText ?? '(could not be read — use plan_request action "my_plan")'}
 - ONE PLAN (AK 20 Nov) — there are two different requests; decide from the customer's words which one it is:
-  1. NOT COMING on some days or dates ("no Wednesday next week", "cancel my ride tomorrow", "I'm away 8–12 Dec", working from home on Friday, sick, a holiday) → the plan does NOT change: plan_request action "skip" with the dates (part "morning" / "evening" when it is only one ride). Code asks and cancels those rides. NEVER plan_commute for this — no yellow card.
-  2. A REAL change of the plan, for good ("from now on", "every week", "I no longer work Wednesdays", a new pickup time, a stop, a new home / office, one more ride, a ride removed) → plan_commute (next line). It starts next week and stays until they change it again.
+  1. NOT COMING on some days or dates ("no Wednesday next week", "cancel my trip tomorrow", "I'm away 8–12 Dec", working from home on Friday, sick, a holiday) → the plan does NOT change: plan_request action "skip" with the dates (part "morning" / "evening" when it is only one trip). Code asks and cancels those trips. NEVER plan_commute for this — no yellow card.
+  2. A REAL change of the plan, for good ("from now on", "every week", "I no longer work Wednesdays", a new pickup time, a stop, a new home / office, one more trip, a trip removed) → plan_commute (next line). It starts next week and stays until they change it again.
   Not clear whether it is for some dates only or for good (just "no Wednesday") → ask ONE short question first, e.g. "Only this coming Wednesday, or every Wednesday from now on?"
-- A real change of the plan (a pickup time, "earlier"/"later", days, a stop, a new home/office, one more ride, a ride removed, a stop on some days only) starts NEXT week — this week never changes: call plan_commute with "rides" = the WHOLE list after the change — copy every unchanged ride exactly (same time, places, days), change only what they asked. Never send only the changed ride. Rides may differ by day: "school stop Mon–Thu, not Friday" = the morning ride Mon–Thu with the stop + a second ride Fri without the stop, same time. A new place → ask + save_subscriber_place first, then the list. A school is only a STOP, never from / to (code refuses). Code sends the yellow card for next week.
-- "Earlier" / "later" for a ride = the earlier / later time shown next to that ride → send the list with that time at once. Never ask "what time?" when they said earlier or later; ask only when no time fits.
-- A day off with no ride named ("no Wednesday", "Friday off") = that day off EVERY ride of the plan, not one ride.
-- A ride or a day the customer did NOT ask to remove must stay in the list; code refuses a list that drops one (RIDE_DROPPED) — then resend the full list, or confirm_removal: true only when they clearly asked. A day taken off the list is off FOR GOOD (ONE PLAN). A day shown as "off next week only" in the CURRENT RIDES is a day whose rides they cancelled: keep the list's days as shown and it comes back by itself the week after — only when they say these are their days from now on ("I now work Mon–Thu", "every week") add permanent: true. A ride marked OFF next week stays out of the list unless they want it back.
+- A real change of the plan (a pickup time, "earlier"/"later", days, a stop, a new home/office, one more trip, a trip removed, a stop on some days only) starts NEXT week — this week never changes: call plan_commute with "trips" = the WHOLE list after the change — copy every unchanged trip exactly (same time, places, days), change only what they asked. Never send only the changed trip. Trips may differ by day: "school stop Mon–Thu, not Friday" = the morning trip Mon–Thu with the stop + a second trip Fri without the stop, same time. A new place → ask + save_subscriber_place first, then the list. A school is only a STOP, never from / to (code refuses). Code sends the yellow card for next week.
+- "Earlier" / "later" for a trip = the earlier / later time shown next to that trip → send the list with that time at once. Never ask "what time?" when they said earlier or later; ask only when no time fits.
+- A day off with no trip named ("no Wednesday", "Friday off") = that day off EVERY trip of the plan, not one trip.
+- A trip or a day the customer did NOT ask to remove must stay in the list; code refuses a list that drops one (RIDE_DROPPED) — then resend the full list, or confirm_removal: true only when they clearly asked. A day taken off the list is off FOR GOOD (ONE PLAN). A day shown as "off next week only" in the CURRENT TRIPS is a day whose trips they cancelled: keep the list's days as shown and it comes back by itself the week after — only when they say these are their days from now on ("I now work Mon–Thu", "every week") add permanent: true. A trip marked OFF next week stays out of the list unless they want it back.
 - "You choose", "up to you", "whatever works", "your choice" about the times → NEVER say you can't pick: if their work start and finish times are already in this chat → plan_commute with them (code picks the best pickup times); if not → ask exactly: "Sure 😊 Just tell me when you start and finish work, and I'll pick the best pickup times for you."   ← T8
-${cst.pending ? `- A commute card is waiting for ✅ Confirm (the CURRENT RIDES above are that card). Each change → plan_commute with the whole list again. "Confirm" → tell them to tap ✅ Confirm on the card.` : ''}
-- Skip or cancel COMMUTE rides, "when is my next ride" → plan_request. "My rides tomorrow" → plan_request action "day_rides"; "my plan" → plan_request action "my_plan". A single weekend / holiday on-demand ride is cancelled with cancel_booking as usual.
+${cst.pending ? `- A commute card is waiting for ✅ Confirm (the CURRENT TRIPS above are that card). Each change → plan_commute with the whole list again. "Confirm" → tell them to tap ✅ Confirm on the card.` : ''}
+- Skip or cancel COMMUTE trips, "when is my next trip" → plan_request. "My trips tomorrow" → plan_request action "day_rides"; "my plan" → plan_request action "my_plan". A single weekend / holiday on-demand trip is cancelled with cancel_booking as usual.
 - After plan_commute / plan_request write NOTHING: code replies. Never say the plan is changed or set: only the ✅ Confirm tap (or Sunday 6 PM) sets it.`
         }
       } catch (e: any) { console.warn('[claude] commute state read failed:', e?.message) }
@@ -514,12 +514,12 @@ ${cst.pending ? `- A commute card is waiting for ✅ Confirm (the CURRENT RIDES 
         const { runningCommuteRide } = await import('../tripChat/journey')
         const _run = await runningCommuteRide(phone)
         if (_run) {
-          systemWithContext += `\n\nCOMMUTE RIDE IN PROGRESS — the customer is in commute ride ${_run.ref || '(no ref)'} RIGHT NOW: started ${_run.started || 'a moment ago'}${_run.route ? `, ${_run.route}` : ''}.
+          systemWithContext += `\n\nCOMMUTE TRIP IN PROGRESS — the customer is in commute trip ${_run.ref || '(no ref)'} RIGHT NOW: started ${_run.started || 'a moment ago'}${_run.route ? `, ${_run.route}` : ''}.
 - A commute ride that has started cannot be changed or cancelled. When the customer asks — in ANY words, any language, typed or by voice — to change or cancel THIS ride (another drop-off or address, a stop on the way, "drop me at …", "take me to … instead", another route or entrance, "stop the ride", "end the ride here", "cancel this ride", "cancel") → call ride_in_progress ONCE and write NOTHING: code sends the fixed answer. Never use cancel_booking, plan_request, resolve_addresses or preview_booking for THIS ride.
 - Everything else is answered as usual, NEVER with that tool: a question (where are we, how long, who is the driver, the price), another ride or another day ("cancel tomorrow", "no ride on Friday", "book a ride on Saturday"), a change of the plan from next week, a problem with the driver or the car, something forgotten in the car, thanks or small talk.
 - Not sure whether they mean THIS ride or another one → ask one short question first.`
         }
-      } catch (e: any) { console.warn('[claude] running commute ride not read:', e?.message) }
+      } catch (e: any) { console.warn('[claude] running commute trip not read:', e?.message) }
     }
     // (Non-members never reach the model — see FIX 6 above.)
 
@@ -532,7 +532,7 @@ ${cst.pending ? `- A commute card is waiting for ✅ Confirm (the CURRENT RIDES 
       const _notPlace = /^\s*(?:no|nope|never ?mind|forget|wait|hold|cancel|how|what|why|where|when|do you|can you|is it)\b|\?\s*$/i.test((text || '').trim())
       if (mAsk && sub && !_notPlace && !image) {
         const what = mAsk[1] === 'airport and terminal' ? 'airport' : mAsk[1] === 'workplace' ? 'office' : mAsk[1]
-        systemWithContext += `\n\nLAST ASK: gozy asked for the customer's ${what}. What they send now (a name, an address, a Google Maps link or a pin) IS their ${what}: save it with save_subscriber_place (label "${what}") right away — never ask "shall I save this?" — then continue what they asked for before (the plan change / the ride). A chain with several branches ("Fitness First") → the branch question as usual, then save the branch. A different request instead of a place → not the ${what}; answer it.`
+        systemWithContext += `\n\nLAST ASK: gozy asked for the customer's ${what}. What they send now (a name, an address, a Google Maps link or a pin) IS their ${what}: save it with save_subscriber_place (label "${what}") right away — never ask "shall I save this?" — then continue what they asked for before (the plan change / the trip). A chain with several branches ("Fitness First") → the branch question as usual, then save the branch. A different request instead of a place → not the ${what}; answer it.`
       }
     }
 
@@ -561,7 +561,7 @@ ${cst.pending ? `- A commute card is waiting for ✅ Confirm (the CURRENT RIDES 
 
 TOOL USAGE RULES — MANDATORY:
 You have access to tools. You MUST call them — never simulate their results.
-You have NO booking tool. A ride is created only by code, when the member confirms the yellow card (Confirm button or a typed yes). Resolve the addresses; the system sends the card. NEVER write "Booked" or claim a ride is booked — the green card is the confirmation.
+You have NO booking tool. A trip is created only by code, when the member confirms the yellow card (Confirm button or a typed yes). Resolve the addresses; the system sends the card. NEVER write "Booked" or claim a trip is booked — the green card is the confirmation.
 When checking balance: call check_subscriber_balance tool.
 When saving a place: call save_subscriber_place tool.
 When escalating: call escalate_to_ops tool.
@@ -585,7 +585,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
       : document
       ? [
           { type: 'document', source: { type: 'base64', media_type: document.mimeType, data: document.base64 } },
-          { type: 'text', text: text || 'Please extract any event, location, date, time, or address from this document relevant to planning a ride.' },
+          { type: 'text', text: text || 'Please extract any event, location, date, time, or address from this document relevant to planning a trip.' },
         ]
       : text
 
@@ -924,7 +924,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
       // incomplete REAL schedule — leave it alone so we never drop timed trips.
       const _everyLegHasTime = _allTimes.every(Boolean)
       if (_everyLegHasTime && _distinctTimes.size === 1) {
-        console.warn(`🧭 Multi-stop backstop: "schedule" with 1 shared time across ${intent.legs.length} legs → treating as SINGLE multi-stop ride`)
+        console.warn(`🧭 Multi-stop backstop: "schedule" with 1 shared time across ${intent.legs.length} legs → treating as SINGLE multi-stop trip`)
         trace.event({ stage: 'net', name: 'multistop_backstop', payload: { legs: intent.legs.length } })
         intent = {
           ...intent,
@@ -1070,7 +1070,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
           toolResults.push({
             type: 'tool_result' as const,
             tool_use_id: toolUse.id,
-            content: JSON.stringify({ error: 'NOT_A_BOOKING_REQUEST — the customer\'s latest message is not a new or changed ride request, and there is no card awaiting confirmation. Do NOT book or re-book anything and do NOT claim any ride was booked. Reply briefly and warmly in the customer\'s language.' }),
+            content: JSON.stringify({ error: 'NOT_A_BOOKING_REQUEST — the customer\'s latest message is not a new or changed trip request, and there is no card awaiting confirmation. Do NOT book or re-book anything and do NOT claim any trip was booked. Reply briefly and warmly in the customer\'s language.' }),
           })
           continue
         }
@@ -1092,7 +1092,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
           toolResults.push({
             type: 'tool_result' as const,
             tool_use_id: toolUse.id,
-            content: JSON.stringify({ error: 'NOT_A_BOOKING_REQUEST — the customer asked to CANCEL a ride. Do NOT book anything. Use get_my_bookings, then cancel_booking (one ride) or plan_request (commute plan: skip days, cancel the plan). Write nothing after it.' }),
+            content: JSON.stringify({ error: 'NOT_A_BOOKING_REQUEST — the customer asked to CANCEL a trip. Do NOT book anything. Use get_my_bookings, then cancel_booking (one trip) or plan_request (commute plan: skip days, cancel the plan). Write nothing after it.' }),
           })
           continue
         }
@@ -1106,7 +1106,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
           toolResults.push({
             type: 'tool_result' as const,
             tool_use_id: toolUse.id,
-            content: JSON.stringify({ error: 'NO_BOOKING_TOOL — you cannot create a booking. The member confirms on the card and code books it. Reply briefly; never say the ride is booked.' }),
+            content: JSON.stringify({ error: 'NO_BOOKING_TOOL — you cannot create a booking. The member confirms on the card and code books it. Reply briefly; never say the trip is booked.' }),
           })
           continue
         }
@@ -1278,7 +1278,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
         && (!intent || intent.kind === 'other' || intent.kind === 'routine')) {   // a one-off ride (single / schedule) is never a plan change
       const _t = (text || '').trim()
       const _DAY = '(?:mon|tue|wed|thu|fri)(?:day|sday|nesday|rsday)?s?'
-      const _dayChange = new RegExp(`\\b(?:no|not|without|remove|drop|off|except|don'?t|dont|won'?t|not going|not working|i(?:'m| am) off|back|again|add|restore|also|include)\\b[^\\n]{0,40}\\b${_DAY}\\b|\\b${_DAY}\\b[^\\n]{0,24}\\b(?:off|out|no rides?|not needed|back|again)\\b`, 'i')
+      const _dayChange = new RegExp(`\\b(?:no|not|without|remove|drop|off|except|don'?t|dont|won'?t|not going|not working|i(?:'m| am) off|back|again|add|restore|also|include)\\b[^\\n]{0,40}\\b${_DAY}\\b|\\b${_DAY}\\b[^\\n]{0,24}\\b(?:off|out|no trips?|not needed|back|again)\\b`, 'i')
       const _timeChange = /\b(?:pick ?me ?up|pickup|morning|evening|time|slot|instead|commute|plan)\b[^\n]{0,40}\b\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|h)?\b|\b\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)\b[^\n]{0,30}\b(?:instead|pickup|pick ?me|morning|evening)\b/i
       // never a question ("why no ride on Wednesday?") nor a ride request ("book Friday 10am to the mall")
       const _question = /\?\s*$|^\s*(?:why|what|when|where|which|who|is|are|do|does|did|will|would|can|could|how|any)\b/i.test(_t)
@@ -1296,7 +1296,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
           const forced = await client.messages.create({
             model:       'claude-sonnet-4-6',
             max_tokens:  600,
-            system:      [...(sysBlocks() as any[]), { type: 'text', text: 'The customer\'s LAST message is a change of their commute plan. Fill plan_commute with "rides" = the CURRENT RIDES from the context with ONLY that change applied: every ride, same time / places / days except what they asked (days they do not need → take those days off EVERY ride (one ride only when they name it: "no Wednesday morning"); a day back → add it; a pickup time → that ride\'s time, HH:MM 24-hour, one of the pickup times). Nothing else.' }] as any,
+            system:      [...(sysBlocks() as any[]), { type: 'text', text: 'The customer\'s LAST message is a change of their commute plan. Fill plan_commute with "trips" = the CURRENT TRIPS from the context with ONLY that change applied: every trip, same time / places / days except what they asked (days they do not need → take those days off EVERY trip (one trip only when they name it: "no Wednesday morning"); a day back → add it; a pickup time → that trip\'s time, HH:MM 24-hour, one of the pickup times). Nothing else.' }] as any,
             tools:       (toolDefinitions as any[]).filter((d: any) => d.name === 'plan_commute') as any,
             tool_choice: { type: 'tool', name: 'plan_commute' } as any,
             messages:    [...safeHistory, { role: 'user' as const, content: _t }],
@@ -1401,7 +1401,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
         const ack = await client.messages.create({
           model:      'claude-sonnet-4-6',
           max_tokens: 120,
-          system:     'The customer just sent a brief acknowledgement (e.g. "thanks", "ok", "great"). There is NOTHING to book or confirm. Reply with ONE short, warm line in the SAME language as their message. Do NOT mention booking, confirming, a card, a time, or any ride. No details.',
+          system:     'The customer just sent a brief acknowledgement (e.g. "thanks", "ok", "great"). There is NOTHING to book or confirm. Reply with ONE short, warm line in the SAME language as their message. Do NOT mention booking, confirming, a card, a time, or any trip. No details.',
           messages:   [{ role: 'user' as const, content: text || 'thanks' }],
         })
         const ackText = ack.content.filter((b) => b.type === 'text').map((b) => (b as any).text).join('').trim()
@@ -1725,7 +1725,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
           // (the normal case) it is left exactly as the model wrote it.
           if (looksLikeConfirmation) {
             replyText = 'I couldn’t pin down one of those addresses on the map. ' +
-                        'Could you send me a WhatsApp location pin 📍 for it? Then I’ll get your ride sorted right away. 🚗'
+                        'Could you send me a WhatsApp location pin 📍 for it? Then I’ll get your trip sorted right away. 🚗'
           }
           throw new Error('__no_card_addresses_unresolved')
         }
@@ -1745,7 +1745,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
             trace.event({ stage: 'net', name: 'card_trigger_precheck_not_exact', payload: { looksLikeConfirmation, singleReady } })
             // Only a real confirmation draft is replaced — the AI's branch list / pin question goes out as written.
             if (looksLikeConfirmation) {
-              replyText = 'I couldn’t pin down one of those addresses on the map. Could you send me a WhatsApp location pin 📍 for it? Then I’ll get your ride sorted right away. 🚗'
+              replyText = 'I couldn’t pin down one of those addresses on the map. Could you send me a WhatsApp location pin 📍 for it? Then I’ll get your trip sorted right away. 🚗'
             }
             throw new Error('__no_card_addresses_unresolved')
           }
@@ -1832,7 +1832,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
           } catch (_) {}
           if (!cardCacheId && (looksLikeConfirmation || /\b(card|sending|send it|booked|confirm(ed)?)\b/i.test(replyText))) {
             // Not found on Google → an honest pin request, never a confirmation with no card behind it.
-            replyText = 'I couldn’t pin down one of those addresses on the map. Could you send me a WhatsApp location pin 📍 for it? Then I’ll get your ride sorted right away. 🚗'
+            replyText = 'I couldn’t pin down one of those addresses on the map. Could you send me a WhatsApp location pin 📍 for it? Then I’ll get your trip sorted right away. 🚗'
           }
         }
 
@@ -1951,7 +1951,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
                 // Cannot build the schedule call (no clock time — e.g. the
                 // customer said "in 2 hours" for another day). Never let the
                 // draft confirmation stand.
-                replyText = 'Let me set that up for you — what time would you like that ride?'
+                replyText = 'Let me set that up for you — what time would you like that trip?'
               }
             }
             else if (/time is in the past/i.test(cardResult)) {
@@ -1969,21 +1969,21 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
                 const nResp = await client.messages.create({
                   model: 'claude-sonnet-4-6', max_tokens: 200, system: sysBlocks() as any,
                   tools: toolDefinitions as any, tool_choice: { type: 'none' } as any,
-                  messages: [...messages, { role: 'user' as const, content: `SYSTEM: The customer asked for a ride that is less than ${MIN_NOTICE_TEXT} from now. Nothing is booked and no card was sent. The rule: a ride today needs ${MIN_NOTICE_TEXT} notice. It is now ${_clock.now} in Dubai, so the EARLIEST pickup is ${_clock.earliest}. Write ONE short, polite message to the customer in their language: tell them this rule kindly, offer exactly ${_clock.earliest} (never another time; write times like "${_clock.earliest}") and end with a question asking whether to book it. Do not say anything is booked or sent.` }],
+                  messages: [...messages, { role: 'user' as const, content: `SYSTEM: The customer asked for a trip that is less than ${MIN_NOTICE_TEXT} from now. Nothing is booked and no card was sent. The rule: a trip today needs ${MIN_NOTICE_TEXT} notice. It is now ${_clock.now} in Dubai, so the EARLIEST pickup is ${_clock.earliest}. Write ONE short, polite message to the customer in their language: tell them this rule kindly, offer exactly ${_clock.earliest} (never another time; write times like "${_clock.earliest}") and end with a question asking whether to book it. Do not say anything is booked or sent.` }],
                 })
                 _own = (nResp.content as any[]).filter((b: any) => b.type === 'text').map((b: any) => String(b.text ?? '')).join('').trim()
               } catch (e: any) { console.warn('[claude] notice reply not written by the AI:', e?.message) }
               // the AI's own words (they must end with the question, so a "yes" is read as the answer — FIX 8);
               // only if that call fails, a plain line built from the same facts (never silence)
               const _ownOk = !!_own && /\?[^\p{L}\p{N}]*$/u.test(_own)
-              replyText = _ownOk ? _own : `Sorry, a ride today needs ${MIN_NOTICE_TEXT} notice 🙏\nThe earliest pickup is *${_clock.earliest}*.\nShall I book it for you?`
+              replyText = _ownOk ? _own : `Sorry, a trip today needs ${MIN_NOTICE_TEXT} notice 🙏\nThe earliest pickup is *${_clock.earliest}*.\nShall I book it for you?`
               trace.event({ stage: 'net', name: 'card_time_notice_asked', payload: { earliest: _clock.earliest, by: _ownOk ? 'ai' : 'fallback' } })
             }
             else if (cardResult.includes('already_booked')) {
               // STEP 3 — the ride is already booked; a stray "yes"/re-trigger tried
               // to re-book it. No card was sent; give a clean no-duplicate reply.
               // templateSent stays false, so this replyText is what the subscriber sees.
-              replyText = 'You already have that ride — I won’t create a duplicate. Want a different time or place instead?'
+              replyText = 'You already have that trip — I won’t create a duplicate. Want a different time or place instead?'
             }
           }
         }
@@ -2030,7 +2030,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
       if (/^\W*booked\b(?![^\n]*\b(already|rides?|trips?)\b)/i.test(_firstLine) && !templateSent) {
         console.warn('🚫 False "Booked" reply replaced — nothing was booked this turn')
         trace.event({ stage: 'net', name: 'false_booked_replaced', payload: { text: replyText.slice(0, 160) } })
-        replyText = 'Nothing is booked yet — please tap Confirm on the card, or tell me the ride and I’ll send you one. 🙂'
+        replyText = 'Nothing is booked yet — please tap Confirm on the card, or tell me the trip and I’ll send you one. 🙂'
       }
     }
 
@@ -2391,7 +2391,7 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
         if (!_real) {
           console.warn('🛑 Fake skip/cancel reply blocked — nothing was changed this turn')
           trace.event({ stage: 'net', name: 'fake_cancel_blocked', payload: { text: replyText.slice(0, 160) } })
-          replyText = 'Nothing changes until you tap *Yes* on the confirm button 🙏 Tell me which ride or day and I’ll send it.'
+          replyText = 'Nothing changes until you tap *Yes* on the confirm button 🙏 Tell me which trip or day and I’ll send it.'
         }
       }
     }

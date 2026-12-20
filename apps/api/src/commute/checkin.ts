@@ -105,7 +105,7 @@ export async function sendNextCard(subscriberId: string, now = Date.now()): Prom
     // the ride's own driver; "YOUR DRIVER" when he is not the main one (a backup that day) or not set yet
     const main = rowsOf(await db.execute(sql`select main_driver_id from subscribers where id = ${subscriberId}::uuid`))[0]?.main_driver_id ?? null
     const isMain = !ride.driver_id || String(ride.driver_id) === String(main ?? '')
-    const png = renderConfirmedCardPng({ ...model, bannerTitle: 'COMMUTE RIDE', ...(isMain ? {} : { driverLabel: 'YOUR DRIVER:' }) })
+    const png = renderConfirmedCardPng({ ...model, bannerTitle: 'COMMUTE TRIP', ...(isMain ? {} : { driverLabel: 'YOUR DRIVER:' }) })
     const mediaId = await uploadWhatsAppImage(png)
     const body = T.CHECKIN_BODY(at)
     const wamid = open
@@ -116,7 +116,7 @@ export async function sendNextCard(subscriberId: string, now = Date.now()): Prom
       // template buttons [Check in] [Cancel] carry the same ids, so a tap works like a normal tap
       : await sendRichTemplate(phone, 'commute_checkin', { mediaId, values: [T.commuteRideName(at)], payloads: [`ck_in:${pick.id}`, `ck_x:${pick.id}`] })
     if (wamid) await db.execute(sql`update bookings set checkin_wamid = ${wamid} where id = ${pick.id}::uuid`)
-    await remember(phone, `${body} [check-in card: commute ride ${model.when_label}]`)
+    await remember(phone, `${body} [check-in card: commute trip ${model.when_label}]`)
     trace.event({ stage: 'net', name: 'commute_checkin_card', ok: true, payload: { bookingId: pick.id, how: open ? 'card' : 'template' } })
     failures.delete(pick.id)
     return true
@@ -201,7 +201,7 @@ export async function handleCheckinTap(from: string, tap: CheckinTap): Promise<v
       select b.id, b.status, b.scheduled_for, b.checked_in_at, b.checkin_wamid, b.checkin_reaction, b.driver_id, b.booking_ref, s.id as sid, s.name
         from bookings b join subscribers s on s.id = b.subscriber_id
        where b.id = ${tap.bookingId}::uuid and (s.phone = ${p} or s.phone = ${'+' + p}) limit 1`))[0]
-    if (!b) { await say(from, 'I couldn’t find that ride. Tell me which one and I’ll help 🙂'); return }
+    if (!b) { await say(from, 'I couldn’t find that trip. Tell me which one and I’ll help 🙂'); return }
     if (tap.kind === 'undo') {     // [↩️ Undo] under "Your ride … is cancelled ❌" (AK 19–20 Nov)
       const { undoCancel, subscriberByPhone } = await import('../planActions')
       const sub = await subscriberByPhone(from)
@@ -317,7 +317,7 @@ export async function withRealRides(groupRef: string, spec: any): Promise<any | 
     }
     return { ...spec, legs, daysOfWeek: days, commute }
   } catch (e: any) {
-    console.warn('[checkin] real rides not read, the plan as confirmed:', e?.message)
+    console.warn('[checkin] real trips not read, the plan as confirmed:', e?.message)
     return spec
   }
 }

@@ -22,6 +22,7 @@
 import { db } from '@gozy/db'
 import { sql } from 'drizzle-orm'
 import { sendTopUp, tokenLabel } from './tokens'
+import { isCompanyUser } from './business/engineRecord'   // Gozy Business 0.4
 import { callName } from './callName'
 
 // Ascending ON PURPOSE. We warn at the LOWEST step the member has
@@ -73,6 +74,8 @@ export async function maybeWarnLowBalance(
   tokensLeft: number,
   kmLeft: number,
 ): Promise<void> {
+  // Gozy Business (PRD TB-04): company users never get balance or top-up messages
+  if (await isCompanyUser(subscriberId)) return
   try {
     if (!phone) return
 
@@ -106,6 +109,6 @@ export async function maybeWarnLowBalance(
     await sendTopUp(phone, `${who}, your gozy balance is *${bal}*. Top up any time to keep riding 🎟️`)
     console.log(`[low-balance] warned ${subscriberId}: ${bal}`)
   } catch (e: any) {
-    console.warn('[low-balance] warning failed (ride unaffected):', e?.message)
+    console.warn('[low-balance] warning failed (trip unaffected):', e?.message)
   }
 }

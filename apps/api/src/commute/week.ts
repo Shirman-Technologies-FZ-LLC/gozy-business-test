@@ -310,7 +310,7 @@ export async function versionTemplates(groupRef: string, subscriberId: string, w
   const now = have.filter((r: any) => !r.vf || r.vf <= weekStart).map((r: any) => key({ dow: Number(r.day_of_week), time: String(r.t), waypoints: parse(r.waypoints) })).sort()
   const later = have.some((r: any) => r.vf && r.vf > weekStart)
   if (!later && now.join('\n') === want.map(key).sort().join('\n')) return false
-  if (!want.length) throw new Error('versionTemplates: no ride left in the plan')
+  if (!want.length) throw new Error('versionTemplates: no trip left in the plan')
   const dayBefore = addDaysYmd(weekStart, -1)
   const version = Date.now().toString(36)            // slot_code is unique: one code per template version
   await db.transaction(async (tx: any) => {
@@ -744,7 +744,7 @@ export async function runWeekCatchup(now = Date.now()): Promise<number> {
         on conflict (subscriber_id, week_start) do update set status = 'auto', confirmed_by = 'catchup', confirmed_at = now(), updated_at = now()
           where commute_weeks.status not in ('confirmed','auto')`)
       trace.event({ stage: 'net', name: 'commute_week_catchup', ok: made === 0, payload: { group: r.group_ref, week: ws, made } })
-      if (made > 0) { try { await sendOpsAlert('Commute week caught up', String(r.group_ref), `Week of ${ws}: ${made} ride(s) created from the plan (no green card that week — Sunday job missed, a renewal or a resume). Please check.`) } catch { /* logged */ } }
+      if (made > 0) { try { await sendOpsAlert('Commute week caught up', String(r.group_ref), `Week of ${ws}: ${made} trip(s) created from the plan (no green card that week — Sunday job missed, a renewal or a resume). Please check.`) } catch { /* logged */ } }
     } catch (e: any) { console.warn('[week] catch-up failed:', e?.message) }
   }
   if (rows.length) { try { await materializeDue() } catch { /* reconciler */ } }

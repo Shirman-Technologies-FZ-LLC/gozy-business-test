@@ -186,7 +186,7 @@ async function notifyDriver(
   const destination = waypoints?.find(w => w.type === 'destination')?.address ?? 'Destination';
 
   const message =
-    `🚗 *New On-Demand Ride*\n\n` +
+    `🚗 *New On-Demand Trip*\n\n` +
     `Passenger: ${subscriber.name ?? 'Gozy Subscriber'}\n` +
     `Pickup: ${pickup}\n` +
     `Destination: ${destination}\n` +

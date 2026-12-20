@@ -123,7 +123,7 @@ async function route(from: string, tap: CommuteTap): Promise<void> {
       const w = tap.leg === 'w' ? tap.time! : meta.w.time
       const h = tap.leg === 'h' ? tap.time! : meta.h.time
       if (!meta.slots.includes(tap.time!) || toMin(h) <= toMin(w)) {
-        await say(from, 'That time doesn’t fit with your other ride — please pick another one 🙂')
+        await say(from, 'That time doesn’t fit with your other trip — please pick another one 🙂')
         return
       }
       const r = await sendYellow(from, pend.subscriber_id, withTimes(pend.spec, w, h))

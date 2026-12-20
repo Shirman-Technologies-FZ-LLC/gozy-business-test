@@ -153,7 +153,7 @@ export async function maybeTokensShort(subscriberId: string, rideAt: Date): Prom
     } catch (e) { await unclaim(subscriberId, String(s.exp), 'commute_short'); throw e }
     await remember(phone, text)
     trace.event({ stage: 'net', name: 'commute_tokens_short', ok: true, payload: { subscriberId, need, left } })
-  } catch (e: any) { console.warn('[reminders] tokens short check failed (ride unaffected):', e?.message) }
+  } catch (e: any) { console.warn('[reminders] tokens short check failed (trip unaffected):', e?.message) }
 }
 
 /** ride-complete hook: commute ride → reaction + next check-in card; other ride → tokens check. Never throws. */
@@ -169,5 +169,5 @@ export async function afterRideComplete(bookingId: string): Promise<void> {
     } else {
       await maybeTokensShort(String(b.subscriber_id), new Date(b.scheduled_for))
     }
-  } catch (e: any) { console.warn('[reminders] after-ride step failed:', e?.message) }
+  } catch (e: any) { console.warn('[reminders] after-trip step failed:', e?.message) }
 }

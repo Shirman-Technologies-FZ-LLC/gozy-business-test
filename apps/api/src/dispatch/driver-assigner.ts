@@ -156,7 +156,7 @@ export async function assignScheduled(
 
   // ── Priority 5: UNRESOLVED ───────────────────────────────
   await alertOps(
-    `🚨 UNRESOLVED RIDE\nBooking: ${input.bookingId}\nSubscriber: ${input.subscriberId}\nPickup: ${fmtTime(input.pickupTime)}\nNo driver available. Immediate action required.`,
+    `🚨 UNRESOLVED TRIP\nBooking: ${input.bookingId}\nSubscriber: ${input.subscriberId}\nPickup: ${fmtTime(input.pickupTime)}\nNo driver available. Immediate action required.`,
   );
 
   return {
@@ -214,7 +214,7 @@ export async function assignOnDemand(
 
   // ── No driver available ───────────────────────────────────
   await alertOps(
-    `🚨 ON-DEMAND UNRESOLVED\nBooking: ${input.bookingId}\nSubscriber: ${input.subscriberId}\nPickup: ${fmtTime(input.pickupTime)}\nNo driver available for on-demand ride.`,
+    `🚨 ON-DEMAND UNRESOLVED\nBooking: ${input.bookingId}\nSubscriber: ${input.subscriberId}\nPickup: ${fmtTime(input.pickupTime)}\nNo driver available for on-demand trip.`,
   );
 
   return {

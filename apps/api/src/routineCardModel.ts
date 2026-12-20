@@ -170,7 +170,7 @@ export function buildRoutineCardModel(spec: ScheduleSpec, opts: BuildOpts = {}):
       const tagWords = String(dest?.tag ?? '').trim().toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
       let tag = '';
       for (const w of tagWords) { if ((tag + ' ' + w).trim().length > 14) break; tag = (tag + ' ' + w).trim(); }
-      leg.dirLabel = tag ? `TO ${tag}` : role === 'w' ? 'TO WORK' : role === 'h' ? 'TO HOME' : `RIDE ${spec.legs.indexOf(l) + 1}`;
+      leg.dirLabel = tag ? `TO ${tag}` : role === 'w' ? 'TO WORK' : role === 'h' ? 'TO HOME' : `TRIP ${spec.legs.indexOf(l) + 1}`;
       if (l.daysOfWeek && !same(l.daysOfWeek, allDays)) leg.daysLabel = daysText(l.daysOfWeek);
       const alts: string[] = spec.commute?.[role]?.alts ?? spec.commute?.more?.[role]?.alts ?? [];   // T12: rides 3+ live in commute.more
       if (!opts.confirmed && alts.length) leg.alts = alts.map(hhmmLabel);

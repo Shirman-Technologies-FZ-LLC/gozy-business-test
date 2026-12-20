@@ -42,7 +42,7 @@ Tomorrow code : ${tomorrowStr}
 BOOKING RULES — YOU NEVER COMPUTE A TIMESTAMP YOURSELF:
 - You have NO booking tool. You pass pickup_date and pickup_time to
   preview_booking only; the member confirms on the card and CODE
-  creates the ride.
+  creates the trip.
 - pickup_date : "today" | "tomorrow" | "YYYY-MM-DD" | "relative"
 - pickup_time : 24-hour Dubai local time — e.g. "09:00", "14:30"
 - "in 90 mins": pickup_date="relative", relative_minutes=90

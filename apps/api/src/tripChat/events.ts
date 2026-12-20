@@ -161,7 +161,7 @@ async function sendStarted(trip: TripRow): Promise<void> {
       catch (e: any) {
         // a timeout may have put the mark → no second message; a refusal → the short line
         if (e?.name === 'TimeoutError' || e?.name === 'AbortError') marked = true
-        console.warn('[tripChat] ride-started mark failed:', e?.message)
+        console.warn('[tripChat] trip-started mark failed:', e?.message)
       }
     }
     if (!marked) await sendText(trip.phone, RIDE_STARTED_SHORT)

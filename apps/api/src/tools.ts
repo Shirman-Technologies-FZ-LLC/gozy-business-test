@@ -259,7 +259,7 @@ function resolveDubaiDateTime(
 
 // Minimum notice for a ride today (AK, 11 Oct 2026: 60 → 20 min for testing; 8 Nov 2026 T9: back to 1 hour).
 // Change this one number to move it; the AI prompt says the same in ai/systemPrompt.ts.
-export const MIN_NOTICE_MIN: number = 20   // TEST ONLY (AK 22 Nov 2026): 60 → 20 min; change back to 60 after the test
+export const MIN_NOTICE_MIN: number = 0    // Gozy Business 0.4 (PRD BK-02): no minimum notice — any pickup time, including now
 /** The notice in words for customer texts: "1 hour" / "20 minutes". */
 export const MIN_NOTICE_TEXT = MIN_NOTICE_MIN % 60 === 0 ? `${MIN_NOTICE_MIN / 60} hour${MIN_NOTICE_MIN === 60 ? '' : 's'}` : `${MIN_NOTICE_MIN} minutes`
 
@@ -287,7 +287,7 @@ function validateBookingTime(scheduledFor: Date, opts: { cardAt?: Date | null } 
     // AK 8 Nov: the AI has no clock — live it offered 20:52 at 20:10. The exact earliest time is given here.
     // AK 20 Nov (review 5.2): the AI writes the answer itself from this rule — code only gives it the clock (AM/PM).
     const c = noticeClock(now)
-    return `Booking time is less than ${MIN_NOTICE_MIN} minutes away. Nothing is booked and no card was sent. The rule: a ride today needs ${MIN_NOTICE_TEXT} notice. It is now ${c.now} Dubai time, so the EARLIEST pickup is ${c.earliest}. Tell the customer this politely in your own words and their language, offer exactly "${c.earliest}" (never another time) and end with a question asking whether to book it. When they accept, call again with pickup_date="relative", relative_minutes=${MIN_NOTICE_MIN}.`
+    return `Booking time is less than ${MIN_NOTICE_MIN} minutes away. Nothing is booked and no card was sent. The rule: a trip today needs ${MIN_NOTICE_TEXT} notice. It is now ${c.now} Dubai time, so the EARLIEST pickup is ${c.earliest}. Tell the customer this politely in your own words and their language, offer exactly "${c.earliest}" (never another time) and end with a question asking whether to book it. When they accept, call again with pickup_date="relative", relative_minutes=${MIN_NOTICE_MIN}.`
   }
   if (scheduledFor > maxTime) {
     return 'Booking time is more than 365 days in the future. Please confirm the date with the subscriber.'
@@ -451,8 +451,8 @@ export function routineNoticeText(label: string, commutePlan = false): string {
   const l = String(label || 'place').trim()
   // 11 Nov: rides already planned keep the old spot; a commute plan takes the new place from the next card (T12 re-saved places)
   return commutePlan
-    ? `✅ ${l.charAt(0).toUpperCase() + l.slice(1)} updated. Rides already planned keep the old spot. To use the new ${l} in your plan, just tell gozy to update your plan.`
-    : `✅ ${l.charAt(0).toUpperCase() + l.slice(1)} updated. Rides already planned keep the old spot — tell gozy if you want them moved.`
+    ? `✅ ${l.charAt(0).toUpperCase() + l.slice(1)} updated. Trips already planned keep the old spot. To use the new ${l} in your plan, just tell gozy to update your plan.`
+    : `✅ ${l.charAt(0).toUpperCase() + l.slice(1)} updated. Trips already planned keep the old spot — tell gozy if you want them moved.`
 }
 
 // Address fix (AK, 13 Oct 2026): besides the place, the resolver may answer
@@ -1239,7 +1239,7 @@ export async function sendYellowCard(x: {
 // looked up within the subscriber's own rides when the subscriber is known.
 // AK, 11 Oct — the fixed answer to "where is my car / driver?" (generate_tracking_link).
 const whereSentAt = new Map<string, number>()
-export const WHERE_IS_MY_CAR = '15 minutes before your ride, Gozy sends you a message. Please tap 📍 Driver location to see your driver, or 💬 Write to driver to chat with him. And Gozy is always here to support you 🙏'
+export const WHERE_IS_MY_CAR = '15 minutes before your trip, Gozy sends you a message. Please tap 📍 Driver location to see Driver, or 💬 Write to driver to chat with him. And Gozy is always here to support you 🙏'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export async function resolveBookingId(idOrRef: unknown, subscriberId?: string | null): Promise<string | null> {
   const v = String(idOrRef ?? '').trim()
@@ -1326,7 +1326,7 @@ export async function cancelRideWithCharge(
   if (!b) return { ok: false, reason: 'Booking not found' }
   const status = String(b.status ?? '')
   if (status === 'cancelled') return { ok: true, charge: (Number(b.rides_deducted ?? 0) as 0 | 0.5 | 1), band: 'already', already: true }
-  if (NOT_CANCELLABLE.has(status)) return { ok: false, reason: `This ride is ${status} and can no longer be cancelled here.` }
+  if (NOT_CANCELLABLE.has(status)) return { ok: false, reason: `This trip is ${status} and can no longer be cancelled here.` }
   // en_route_at is not in the drizzle schema → read it directly (commute rule: driver on the way = 1 token).
   let enRouteAt: Date | null = null
   try {
@@ -1356,7 +1356,7 @@ export async function cancelRideWithCharge(
     const [now] = await db.select().from(bookings).where(eq(bookings.id, bookingId))
     const st = String(now?.status ?? '')
     if (st === 'cancelled') return { ok: true, charge: (Number(now?.rides_deducted ?? 0) as 0 | 0.5 | 1), band: 'already', already: true }
-    return { ok: false, reason: `This ride is ${st || 'changing'} and can no longer be cancelled here.` }
+    return { ok: false, reason: `This trip is ${st || 'changing'} and can no longer be cancelled here.` }
   }
 
   if (charge > 0) {
@@ -1370,7 +1370,7 @@ export async function cancelRideWithCharge(
   // Build 26: tell the driver's phone. Fire-and-forget; reads the row itself.
   if (b.driver_id && opts.notifyDriver !== false) onBookingCancelled(bookingId)
   trace.event({ stage: 'net', name: 'ride_cancelled', payload: { booking_id: bookingId, charge, band } })
-  console.log(`🚫 Ride ${bookingId} cancelled — ${charge} trip(s), ${band}`)
+  console.log(`🚫 Trip ${bookingId} cancelled — ${charge} trip(s), ${band}`)
   return { ok: true, charge, band }
 }
 
@@ -1392,7 +1392,7 @@ const AI_HIDDEN_TOOLS = new Set(['create_booking', 'assign_driver', 'trigger_rid
 const allToolDefinitions = [
   {
     name: 'check_subscriber_balance',
-    description: 'Check a subscriber ride and km balance',
+    description: 'Check a subscriber trip and km balance',
     input_schema: { type: 'object', properties: { subscriber_id: { type: 'string' } }, required: ['subscriber_id'] },
   },
   {
@@ -1414,7 +1414,7 @@ const allToolDefinitions = [
         },
         relative_minutes: {
           type: 'number',
-          description: 'Only when pickup_date is "relative". Minutes from now. E.g. 90 for "in 90 minutes", 120 for "in 2 hours". A ride today needs at least 60.',
+          description: 'Only when pickup_date is "relative". Minutes from now. E.g. 90 for "in 90 minutes", 120 for "in 2 hours". A trip today needs at least 60.',
         },
         scheduled_for: {
           type: 'string',
@@ -1431,14 +1431,14 @@ const allToolDefinitions = [
   {
     name: 'cancel_booking',
     description:
-      'The customer wants to cancel ONE ride (on-demand or a schedule ride, or "cancel my next ride"). ' +
-      'This tool CANCELS NOTHING. Code sends the customer a card with the charge and [Yes, cancel] / [Keep my ride]; ' +
-      'the ride is cancelled only when the customer taps Yes (or types yes). Call it ONCE, then write nothing. ' +
-      'For commute plan rides (RS), skipping days, several rides, or cancelling the whole plan use plan_request instead (ONE call).',
+      'The customer wants to cancel ONE trip (on-demand or a schedule trip, or "cancel my next trip"). ' +
+      'This tool CANCELS NOTHING. Code sends the customer a card with the charge and [Yes, cancel] / [Keep my trip]; ' +
+      'the trip is cancelled only when the customer taps Yes (or types yes). Call it ONCE, then write nothing. ' +
+      'For commute plan trips (RS), skipping days, several trips, or cancelling the whole plan use plan_request instead (ONE call).',
     input_schema: {
       type: 'object',
       properties: {
-        booking_id: { type: 'string', description: 'The ride ref from get_my_bookings (e.g. "A6889") or the booking id.' },
+        booking_id: { type: 'string', description: 'The trip ref from get_my_bookings (e.g. "A6889") or the booking id.' },
         subscriber_id: { type: 'string' },
       },
       required: ['booking_id'],
@@ -1447,20 +1447,20 @@ const allToolDefinitions = [
   {
     name: 'plan_request',
     description:
-      'The customer asks about their COMMUTE PLAN (routine RS####): skip a ride / a day / several days / mornings or evenings only ' +
-      '(holiday, sick, working from home, "no ride tomorrow"), cancel the whole plan, "when is my next ride", ' +
-      'change a ride this week, or change the plan from next week. ' +
-      'This tool CHANGES NOTHING. Code sends the right question with buttons; rides are skipped or cancelled only when the customer taps Yes. ' +
+      'The customer asks about their COMMUTE PLAN (routine RS####): skip a trip / a day / several days / mornings or evenings only ' +
+      '(holiday, sick, working from home, "no trip tomorrow"), cancel the whole plan, "when is my next trip", ' +
+      'change a trip this week, or change the plan from next week. ' +
+      'This tool CHANGES NOTHING. Code sends the right question with buttons; trips are skipped or cancelled only when the customer taps Yes. ' +
       'Call it ONCE, then write nothing — the reply was already sent.',
     input_schema: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['skip', 'cancel_plan', 'next_ride', 'change_ride', 'change_plan', 'day_rides', 'my_plan'],
-          description: 'skip = skip rides; cancel_plan = stop the whole commute plan; next_ride = when is my next ride; change_ride = change a time/place of a ride this week; change_plan = change days/times from next week (Commute Flex: use plan_commute instead); day_rides = "my rides tomorrow" / rides of one day (date_from, default tomorrow); my_plan = "my plan" / "show my plan" (the plan card).' },
-        date_from: { type: 'string', description: 'First Dubai date YYYY-MM-DD (skip / change_ride / day_rides). Leave empty when the customer did not say a day — code then sends the list of rides (day_rides: tomorrow).' },
+          description: 'skip = skip trips; cancel_plan = stop the whole commute plan; next_ride = when is my next trip; change_ride = change a time/place of a trip this week; change_plan = change days/times from next week (Commute Flex: use plan_commute instead); day_rides = "my trips tomorrow" / trips of one day (date_from, default tomorrow); my_plan = "my plan" / "show my plan" (the plan card).' },
+        date_from: { type: 'string', description: 'First Dubai date YYYY-MM-DD (skip / change_ride / day_rides). Leave empty when the customer did not say a day — code then sends the list of trips (day_rides: tomorrow).' },
         date_to: { type: 'string', description: 'Last Dubai date YYYY-MM-DD for several days (e.g. "next week", "until Thursday"). Same as date_from for one day.' },
-        part: { type: 'string', enum: ['both', 'morning', 'evening'], description: 'morning = only the to-work rides, evening = only the home rides, both = all rides of those days (default).' },
-        ride_ref: { type: 'string', description: 'A ride ref (e.g. "A6889") when the customer named one ride.' },
+        part: { type: 'string', enum: ['both', 'morning', 'evening'], description: 'morning = only the to-work trips, evening = only the home trips, both = all trips of those days (default).' },
+        ride_ref: { type: 'string', description: 'A trip ref (e.g. "A6889") when the customer named one trip.' },
         request_text: { type: 'string', description: 'change_plan only: the customer\'s request in their words.' },
       },
       required: ['action'],
@@ -1470,9 +1470,9 @@ const allToolDefinitions = [
     // AK 20 Nov (review 3.7): a commute ride that is under way. The AI decides, code answers with the ONE fixed line.
     name: 'ride_in_progress',
     description:
-      'ONLY when your context says COMMUTE RIDE IN PROGRESS and the customer asks to CHANGE or CANCEL THAT ride — in any words, any language: ' +
-      'another drop-off or address, a stop on the way, "drop me at …", "take me to …", another route or entrance, "stop the ride", "end the ride here", "cancel this ride". ' +
-      'Code checks the ride is really under way and sends the fixed answer. Call it ONCE, then write nothing. ' +
+      'ONLY when your context says COMMUTE TRIP IN PROGRESS and the customer asks to CHANGE or CANCEL THAT trip — in any words, any language: ' +
+      'another drop-off or address, a stop on the way, "drop me at …", "take me to …", another route or entrance, "stop the trip", "end the trip here", "cancel this trip". ' +
+      'Code checks the trip is really under way and sends the fixed answer. Call it ONCE, then write nothing. ' +
       'NEVER for anything else: a question (where are we, how long, who is the driver, a price), another ride or another day, the plan from next week, ' +
       'a problem with the driver or the car, something forgotten, thanks or small talk — answer those as usual.',
     input_schema: {
@@ -1493,7 +1493,7 @@ const allToolDefinitions = [
     name: 'connect_to_driver',
     description: 'Use ONLY when the customer wants to talk to, write to or send a message to their driver (e.g. "I want to talk to my driver", "tell the driver I am waiting", "can I message the driver"). ' +
       'Do NOT use for questions ABOUT the driver or the ride (where is he, how long, who is my driver) — answer those yourself. ' +
-      'Opens the chat with the driver of their current ride; code decides if that is possible and sends the customer the right message itself. ' +
+      'Opens the chat with the driver of their current trip; code decides if that is possible and sends the customer the right message itself. ' +
       'Never pass messages to the driver yourself and never claim a message was sent to the driver.',
     input_schema: { type: 'object', properties: {}, required: [] },
   },
@@ -1531,7 +1531,7 @@ const allToolDefinitions = [
   },
   {
     name: 'trigger_ride_reset',
-    description: 'Trigger a ride reset due to stop breach',
+    description: 'Trigger a trip reset due to stop breach',
     input_schema: {
       type: 'object',
       properties: { booking_id: { type: 'string' }, stop_id: { type: 'string' } },
@@ -1568,7 +1568,7 @@ const allToolDefinitions = [
   },
   {
     name: 'get_my_bookings',
-    description: "Look up the subscriber's UPCOMING rides from the database. Call this whenever the customer asks whether a ride is booked (\"is it booked?\", \"did you book it?\", \"is my ride confirmed?\"), what they have coming up, or when their next ride is — ANSWER FROM THIS TOOL, never guess and never re-book. Returns each upcoming booking: reference, scheduled time (Dubai local), pickup, drop-off, and status. An empty list means nothing is booked.",
+    description: "Look up the subscriber's UPCOMING trips from the database. Call this whenever the customer asks whether a trip is booked (\"is it booked?\", \"did you book it?\", \"is my trip confirmed?\"), what they have coming up, or when their next trip is — ANSWER FROM THIS TOOL, never guess and never re-book. Returns each upcoming booking: reference, scheduled time (Dubai local), pickup, drop-off, and status. An empty list means nothing is booked.",
     input_schema: {
       type: 'object',
       properties: { subscriber_id: { type: 'string' } },
@@ -1655,14 +1655,14 @@ const allToolDefinitions = [
     // from the work times, builds the plan from the saved Home + Office and sends the
     // yellow COMMUTE card with ✅ Confirm / ✏️ Edit. The AI never writes the plan itself.
     name: 'plan_commute',
-    description: 'Commute Flex customers: the weekly plan. ONE FORM: the plan is a LIST OF RIDES — every ride = pickup time, from, stops, to (SAVED place names: home, office, school, gym …) and its days. ' +
+    description: 'Commute Flex customers: the weekly plan. ONE FORM: the plan is a LIST OF TRIPS — every trip = pickup time, from, stops, to (SAVED place names: home, office, school, gym …) and its days. ' +
       'First plan from WORK times ("I start at 9 and finish at 6") → work_start / work_finish only: code picks the pickup times and builds home → office / office → home. ' +
-      'Everything else — a new plan written as rides, or ANY change (a time, a day, a stop, a new place, one more ride, one ride less) → "rides" = the WHOLE plan after the change, every ride, not only the changed one (the CURRENT RIDES are in your context; copy the unchanged ones exactly). ' +
-      'Rides may differ by day: "school stop Mon–Thu, not Friday" = two rides at the same time, one Mon–Thu with the stop, one Fri without. ' +
-      'A place that is not saved → ask for it and save it first (save_subscriber_place), then call again. A school can only be a STOP, never the start or the end of a ride (code refuses). ' +
+      'Everything else — a new plan written as trips, or ANY change (a time, a day, a stop, a new place, one more trip, one trip less) → "trips" = the WHOLE plan after the change, every trip, not only the changed one (the CURRENT TRIPS are in your context; copy the unchanged ones exactly). ' +
+      'Trips may differ by day: "school stop Mon–Thu, not Friday" = two trips at the same time, one Mon–Thu with the stop, one Fri without. ' +
+      'A place that is not saved → ask for it and save it first (save_subscriber_place), then call again. A school can only be a STOP, never the start or the end of a trip (code refuses). ' +
       'A customer who ALREADY has a plan: the change starts NEXT week (this week never changes) and it is FOR GOOD — ONE PLAN. ' +
-      'NOT for days the customer is simply not coming ("no Wednesday next week", "cancel my ride tomorrow", away, sick, a holiday): that is plan_request action "skip" with the dates; the plan stays as it is. ' +
-      'A ride or a day left out of the list without the customer asking → code refuses (RIDE_DROPPED); if they clearly asked to remove it, repeat with confirm_removal: true. ' +
+      'NOT for days the customer is simply not coming ("no Wednesday next week", "cancel my trip tomorrow", away, sick, a holiday): that is plan_request action "skip" with the dates; the plan stays as it is. ' +
+      'A trip or a day left out of the list without the customer asking → code refuses (RIDE_DROPPED); if they clearly asked to remove it, repeat with confirm_removal: true. ' +
       'Code sends the card and every message; write NOTHING after a successful call. Never use preview_routine for the commute.',
     input_schema: {
       type: 'object',
@@ -1670,14 +1670,14 @@ const allToolDefinitions = [
         subscriber_id: { type: 'string' },
         work_start: { type: 'string', description: 'First plan only: when they START work, 24-hour HH:MM ("9 AM" → "09:00"). Not the pickup time.' },
         work_finish: { type: 'string', description: 'First plan only: when they FINISH work, 24-hour HH:MM ("6 PM" → "18:00").' },
-        rides: { type: 'array', description: 'The WHOLE plan after the change — every ride. Replaces the current rides.', items: { type: 'object', properties: {
+        rides: { type: 'array', description: 'The WHOLE plan after the change — every trip. Replaces the current trips.', items: { type: 'object', properties: {
           time: { type: 'string', description: 'Pickup time HH:MM, 24-hour — one of the pickup times in your context (code moves any other time to the nearest one).' },
           from: { type: 'string', description: 'Saved place name: "home", "office", "school", "gym" …' },
           to: { type: 'string', description: 'Saved place name (never a school).' },
           stops: { type: 'array', items: { type: 'string' }, description: 'Saved place names on the way (a school goes here).' },
           days: { type: 'array', items: { type: 'number' }, description: '1=Mon … 5=Fri. Default Mon–Fri.' } }, required: ['time', 'from', 'to'] } },
-        confirm_removal: { type: 'boolean', description: 'true only when the customer clearly asked to remove a ride or a day that the list leaves out.' },
-        permanent: { type: 'boolean', description: 'true when the customer says the days in the list are their days from now on ("from now on", "every week", "I now work Mon–Thu"): then a day that was only off next week (its rides were cancelled) leaves the plan too. A day taken off the list now always leaves the plan for good.' },
+        confirm_removal: { type: 'boolean', description: 'true only when the customer clearly asked to remove a trip or a day that the list leaves out.' },
+        permanent: { type: 'boolean', description: 'true when the customer says the days in the list are their days from now on ("from now on", "every week", "I now work Mon–Thu"): then a day that was only off next week (its trips were cancelled) leaves the plan too. A day taken off the list now always leaves the plan for good.' },
       },
       required: ['subscriber_id'],
     },
@@ -1718,7 +1718,7 @@ const allToolDefinitions = [
             required: ['time', 'cache_id'],
           },
         },
-        remove_rides: { type: 'boolean', description: 'true ONLY when the customer explicitly asked to REMOVE a ride from the schedule card they are changing. Never to shorten a card on your own.' },
+        remove_rides: { type: 'boolean', description: 'true ONLY when the customer explicitly asked to REMOVE a trip from the schedule card they are changing. Never to shorten a card on your own.' },
       },
       required: ['subscriber_id', 'kind', 'legs'],
     },
@@ -1933,13 +1933,13 @@ export async function checkPlanAllows(
   if (await isCompanyUser(sub.id)) return null
 
   if (status === 'suspended') {
-    return { reason: 'suspended', message: `${name}, your gozy account is on hold at the moment, so I can't book this ride. Message us and we'll sort it out for you right away. 🙏` }
+    return { reason: 'suspended', message: `${name}, your gozy account is on hold at the moment, so I can't book this trip. Message us and we'll sort it out for you right away. 🙏` }
   }
   if (status === 'active_pending_setup') {
-    return { reason: 'not_activated', message: `Almost there, ${name} — your package just needs connecting. Tap the button on your gozy welcome page to finish, and I'll book your ride straight away. 🙏` }
+    return { reason: 'not_activated', message: `Almost there, ${name} — your package just needs connecting. Tap the button on your gozy welcome page to finish, and I'll book your trip straight away. 🙏` }
   }
   if (status !== 'active') {
-    return { reason: `status:${status || 'unknown'}`, message: `${name}, your gozy package isn't active right now, so I can't book this ride yet. ${TOPUP_URL ? `You can get one here: ${TOPUP_URL} and I'll be ready when you are.` : "Message us and we'll get you going again."} 🙏` }
+    return { reason: `status:${status || 'unknown'}`, message: `${name}, your gozy package isn't active right now, so I can't book this trip yet. ${TOPUP_URL ? `You can get one here: ${TOPUP_URL} and I'll be ready when you are.` : "Message us and we'll get you going again."} 🙏` }
   }
 
   // EXPIRY — only when there is no PAID package waiting to start. A member who
@@ -1961,9 +1961,9 @@ export async function checkPlanAllows(
       paidWaiting = true
     }
     if (!paidWaiting) {
-      return { reason: 'expired', message: `${name}, your gozy package ended on ${prettyYMD(sub.package_expiry)}, so I can't book this one just yet. ${TOPUP_URL ? `You can renew here: ${TOPUP_URL} and I'll take care of the ride as soon as it's active.` : "Message us and we'll get you going again."} 🙏` }
+      return { reason: 'expired', message: `${name}, your gozy package ended on ${prettyYMD(sub.package_expiry)}, so I can't book this one just yet. ${TOPUP_URL ? `You can renew here: ${TOPUP_URL} and I'll take care of the trip as soon as it's active.` : "Message us and we'll get you going again."} 🙏` }
     }
-    console.warn(`[plan] ${sub.id} is past expiry but has a paid package waiting — allowing the ride`)
+    console.warn(`[plan] ${sub.id} is past expiry but has a paid package waiting — allowing the trip`)
   }
 
   // TOKENS (B1): 1 ride = 1 token, each stop on the way = 0.5 token. rides_remaining mirrors
@@ -1972,7 +1972,7 @@ export async function checkPlanAllows(
   if (!isFinite(left) || left < ridesNeeded) {
     return {
       reason: 'no_tokens', button: true,
-      message: `${name}, I'd book this for you right away, but this ride needs ${tokenLabel(ridesNeeded)} and you have ${tokenLabel(left)} left.\nYou can top up anytime here.`,
+      message: `${name}, I'd book this for you right away, but this trip needs ${tokenLabel(ridesNeeded)} and you have ${tokenLabel(left)} left.\nYou can top up anytime here.`,
     }
   }
   // KM — refused when the ride is longer than the km left (AK, 28 Oct: option A,
@@ -1983,7 +1983,7 @@ export async function checkPlanAllows(
     if (kmNeeded > kmLeft + KM_TOLERANCE && await planHasKmPool(sub)) {
       return {
         reason: 'no_km', button: true,
-        message: `${name}, this ride is about ${Math.round(kmNeeded)} km and you have ${kmLeft} km left.\nYou can top up anytime here.`,
+        message: `${name}, this trip is about ${Math.round(kmNeeded)} km and you have ${kmLeft} km left.\nYou can top up anytime here.`,
       }
     }
   }
@@ -1997,7 +1997,7 @@ function dayBlockResult(b: { reason: string; message: string }, booking: boolean
   return JSON.stringify({
     ...(booking ? { error: `NOT_BOOKED — ${b.reason}` } : {}),
     blocked: true, reason: b.reason, customer_message: b.message,
-    instruction: `${booking ? 'The ride was NOT booked.' : 'Do NOT send a card and do NOT book.'} Tell the subscriber EXACTLY this, in their language, and nothing more: "${b.message}"`,
+    instruction: `${booking ? 'The trip was NOT booked.' : 'Do NOT send a card and do NOT book.'} Tell the subscriber EXACTLY this, in their language, and nothing more: "${b.message}"`,
   })
 }
 
@@ -2034,7 +2034,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
         if (!sub) return JSON.stringify({ error: 'Subscriber not found' })
         // B1: tokens. rides_remaining is kept equal to tokens_remaining by the DB trigger.
         const tokNow = tokenNumber(Number((sub as any).tokens_remaining ?? sub.rides_remaining ?? 0))
-        return JSON.stringify({ tokens_remaining: tokNow, km_remaining: sub.km_remaining, package_id: sub.package_id, say_it_as: `${tokNow} tokens + ${sub.km_remaining ?? 0} km`, note: '1 ride = 1 token, each stop on the way = 0.5 token; each token comes with 20 km; a ride longer than the km left is declined by the code' })
+        return JSON.stringify({ tokens_remaining: tokNow, km_remaining: sub.km_remaining, package_id: sub.package_id, say_it_as: `${tokNow} tokens + ${sub.km_remaining ?? 0} km`, note: '1 trip = 1 token, each stop on the way = 0.5 token; each token comes with 20 km; a trip longer than the km left is declined by the code' })
       }
 
       case 'create_booking': {
@@ -2054,7 +2054,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
             blocked: true,
             customer_message: planBlockEarly.message,
             customer_button: planBlockEarly.button ? TOPUP_BUTTON : undefined,
-            instruction: `The ride was NOT booked. Tell the subscriber EXACTLY this, in their language, and nothing more: "${planBlockEarly.message}"`,
+            instruction: `The trip was NOT booked. Tell the subscriber EXACTLY this, in their language, and nothing more: "${planBlockEarly.message}"`,
           })
         }
 
@@ -2121,7 +2121,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
             const bad = cached.find(e => e.unresolved || e.lat == null || e.lng == null)
             if (bad) {
               return JSON.stringify({
-                error: `NOT_BOOKED — the address "${bad.input}" has no map location, so this ride cannot be booked or routed. Ask the subscriber to share a WhatsApp location pin (📍), a Google Maps link, or a screenshot for it, then resolve_addresses again. Do NOT tell the subscriber it is booked.`,
+                error: `NOT_BOOKED — the address "${bad.input}" has no map location, so this trip cannot be booked or routed. Ask the subscriber to share a WhatsApp location pin (📍), a Google Maps link, or a screenshot for it, then resolve_addresses again. Do NOT tell the subscriber it is booked.`,
               })
             }
 
@@ -2129,13 +2129,13 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
             // path that writes a REAL ride (typed "yes", Confirm button, any
             // other caller). Cache is NOT consumed, so a corrected retry works.
             if (isSamePlaceRide(cached)) {
-              console.warn(`🚫 Same-place ride refused (booking): "${cached[0]?.resolved}" for ${input.subscriber_id}`)
+              console.warn(`🚫 Same-place trip refused (booking): "${cached[0]?.resolved}" for ${input.subscriber_id}`)
               trace.event({ stage: 'net', name: 'same_place_refused', payload: { where: 'create_booking', address: cached[0]?.resolved ?? null } })
               return JSON.stringify({
                 error: 'NOT_BOOKED — same_place',
                 blocked: true,
                 customer_message: SAME_PLACE_MESSAGE,
-                instruction: `The ride was NOT booked: the pickup and the drop-off are the same place, so one of them is wrong. Ask the subscriber EXACTLY this, in their language, and nothing more: "${SAME_PLACE_MESSAGE}"`,
+                instruction: `The trip was NOT booked: the pickup and the drop-off are the same place, so one of them is wrong. Ask the subscriber EXACTLY this, in their language, and nothing more: "${SAME_PLACE_MESSAGE}"`,
               })
             }
 
@@ -2154,7 +2154,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
               return JSON.stringify({
                 already_booked: true,
                 booking_ref: dup.ref,
-                error: `ALREADY_BOOKED — this exact ride is already booked (${dup.ref}). Do NOT create a duplicate. Tell the subscriber it is already booked.`,
+                error: `ALREADY_BOOKED — this exact trip is already booked (${dup.ref}). Do NOT create a duplicate. Tell the subscriber it is already booked.`,
               })
             }
 
@@ -2211,13 +2211,13 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
         const estimatedKm = preEstimatedKm ?? await estimateTripKm(structuredWaypoints)
         const planBlock = await checkPlanAllows(sub, ridesDeclared, estimatedKm)
         if (planBlock) {
-          console.warn(`🚫 Plan gate (booking, ${ridesDeclared} rides): ${planBlock.reason} for ${input.subscriber_id}`)
+          console.warn(`🚫 Plan gate (booking, ${ridesDeclared} trips): ${planBlock.reason} for ${input.subscriber_id}`)
           return JSON.stringify({
             error: `NOT_BOOKED — ${planBlock.reason}`,
             blocked: true,
             customer_message: planBlock.message,
             customer_button: planBlock.button ? TOPUP_BUTTON : undefined,
-            instruction: `The ride was NOT booked. Tell the subscriber EXACTLY this, in their language, and nothing more: "${planBlock.message}"`,
+            instruction: `The trip was NOT booked. Tell the subscriber EXACTLY this, in their language, and nothing more: "${planBlock.message}"`,
           })
         }
         // Gozy Business 0.3 — access checked again right before the trip is written (card may be old)
@@ -2350,9 +2350,9 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
             if (me2?.id) ownerId = me2.id
           } catch { /* no owner → refused below */ }
         }
-        if (!ownerId || !phone) return JSON.stringify({ success: false, error: 'Only the customer can cancel their own ride.', booking_id: input.booking_id })
+        if (!ownerId || !phone) return JSON.stringify({ success: false, error: 'Only the customer can cancel their own trip.', booking_id: input.booking_id })
         const bid = await resolveBookingId(input.booking_id, ownerId)
-        if (!bid) return JSON.stringify({ success: false, error: `Ride "${input.booking_id}" not found. Use the ref from get_my_bookings (e.g. A6889).`, booking_id: input.booking_id })
+        if (!bid) return JSON.stringify({ success: false, error: `Trip "${input.booking_id}" not found. Use the ref from get_my_bookings (e.g. A6889).`, booking_id: input.booking_id })
         const [bk] = await db.select({ group_ref: bookings.group_ref }).from(bookings).where(eq(bookings.id, bid))
         if (bk?.group_ref && String(bk.group_ref).toUpperCase().startsWith('RS')) {
           // A commute ride → the plan question (skip wording, commute rule).
@@ -2382,7 +2382,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
         if (!phone) return JSON.stringify({ success: false, error: 'No customer on this chat.' })
         const { refuseRunningCommuteRide } = await import('./tripChat/journey')
         const r = await refuseRunningCommuteRide(phone, String(input.request_text ?? ''))
-        if (!r.sent) return JSON.stringify({ success: false, sent: false, error: 'NO_COMMUTE_RIDE_IN_PROGRESS — no commute ride of this customer is under way right now, so NOTHING was sent. Answer the customer yourself as usual (cancel_booking / plan_request for a ride that has not started).' })
+        if (!r.sent) return JSON.stringify({ success: false, sent: false, error: 'NO_COMMUTE_RIDE_IN_PROGRESS — no commute trip of this customer is under way right now, so NOTHING was sent. Answer the customer yourself as usual (cancel_booking / plan_request for a trip that has not started).' })
         return JSON.stringify({ sent: true, __card_sent: true, changed: false,
           instruction: 'The fixed answer was already sent by code. Nothing was changed or cancelled. Write nothing.' })
       }
@@ -2409,7 +2409,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
           instruction:
             `Nothing has been sent to the subscriber. Do NOT say a link was sent, and do NOT say the top-up is done. ` +
             `Reply with ONE short message, in their language: ${PACKS_LIVE && running ? `a 5 or 10 token pack is here: ${TOKENS_URL}` : `their package has ended — they can renew here with their gozy ID: ${RENEW_URL}`} ` +
-            `and you'll book their ride as soon as it's ${running ? 'added' : 'active'}.`,
+            `and you'll book their trip as soon as it's ${running ? 'added' : 'active'}.`,
         })
       }
 
@@ -2543,8 +2543,8 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
             count: bookings_out.length,
             bookings: bookings_out,
             instruction: bookings_out.length === 0
-              ? 'The subscriber has NO upcoming rides booked. Tell them nothing is booked and offer to book one. Do NOT invent a ride.'
-              : 'These are the subscriber\'s real upcoming rides. Answer their question using ONLY this list — do not create or re-book anything.',
+              ? 'The subscriber has NO upcoming trips booked. Tell them nothing is booked and offer to book one. Do NOT invent a trip.'
+              : 'These are the subscriber\'s real upcoming trips. Answer their question using ONLY this list — do not create or re-book anything.',
           })
         } catch (err: any) {
           console.error('[get_my_bookings] query failed:', err?.message)
@@ -2624,7 +2624,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
           const [who] = input.subscriber_id
             ? await db.select({ name: subscribers.name }).from(subscribers).where(eq(subscribers.id, input.subscriber_id))
             : [undefined]
-          let ref = 'no ride'
+          let ref = 'no trip'
           if (escBid) {
             const res = await db.execute(sql`select booking_ref from bookings where id = ${escBid}::uuid limit 1`)
             const r = (res as any).rows?.[0] ?? (res as any)[0]
@@ -2954,7 +2954,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
         // base 1.0 + 0.5 per intermediate stop. Destination is NOT a stop.
         const stopCount = stops.length
         const rideCost  = 1.0 + (stopCount * 0.5)
-        const costLine  = `\nRide cost: ${rideCost} ${rideCost === 1 ? 'ride' : 'rides'} (base 1.0 + ${stopCount} ${stopCount === 1 ? 'stop' : 'stops'} \u00d7 0.5)`
+        const costLine  = `\nRide cost: ${rideCost} ${rideCost === 1 ? 'trip' : 'trips'} (base 1.0 + ${stopCount} ${stopCount === 1 ? 'stop' : 'stops'} \u00d7 0.5)`
         // Code sends the confirmation template directly (zero AI math).
         // DISABLED — template send broke booking creation (AI looped on
         // resolve_addresses, never called create_booking; suppression
@@ -2965,7 +2965,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
             return JSON.stringify({
               cache_id,
               __template_sent: true,
-              instruction: `The confirmation (with ride cost) was already sent to the subscriber by the system. Do NOT send any message now. The member confirms on the card — code creates the ride. You have no booking tool.`,
+              instruction: `The confirmation (with trip cost) was already sent to the subscriber by the system. Do NOT send any message now. The member confirms on the card — code creates the trip. You have no booking tool.`,
             })
           } catch (_) { /* send failed — fall through to AI fallback */ }
         }
@@ -2987,7 +2987,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
           instruction: askEntrance.length
             ? `The customer asked for ANOTHER ENTRANCE. No card yet. Ask in one short, polite message which entrance they want, offering ONLY these names exactly as written — ${askEntrance.map(a => `${a.place}: ${a.options.join(' · ')}`).join(' — ')}. Never name any other entrance. When they answer, call resolve_addresses again with the same places.`
             : allResolved
-            ? `IMPORTANT: Show display_confirmation EXACTLY as written above — do not shorten, paraphrase, or recalculate. The ride cost is already computed; do not change it. The system sends the booking card and the member confirms ON THE CARD — code creates the ride. You have no booking tool; never say the ride is booked.`
+            ? `IMPORTANT: Show display_confirmation EXACTLY as written above — do not shorten, paraphrase, or recalculate. The trip cost is already computed; do not change it. The system sends the booking card and the member confirms ON THE CARD — code creates the trip. You have no booking tool; never say the trip is booked.`
             : genericUnsaved.length
               ? `"${genericUnsaved[0]}" is a generic word and the subscriber has no saved place with that name. Reply with EXACTLY this text and nothing else: "${genericAskText(genericUnsaved[0])}". Do NOT guess a place. Do NOT create a booking.`
               : notExact.length
@@ -3036,7 +3036,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
         // guessed address looks like. blocked:true so the caller replaces its
         // draft text with the question below instead of confirming anything.
         if (isSamePlaceRide(cached)) {
-          console.warn(`🚫 Same-place ride refused (card): "${cached[0]?.resolved}" for ${input.subscriber_id}`)
+          console.warn(`🚫 Same-place trip refused (card): "${cached[0]?.resolved}" for ${input.subscriber_id}`)
           trace.event({ stage: 'net', name: 'same_place_refused', payload: { where: 'preview_booking', address: cached[0]?.resolved ?? null } })
           return JSON.stringify({
             blocked: true,
@@ -3061,7 +3061,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
           return JSON.stringify({
             already_booked: true,
             booking_ref: dupPre.ref,
-            instruction: `The subscriber ALREADY has a ride booked at this time (${dupPre.ref}${dupPre.dest ? ` to ${dupPre.dest}` : ''}). Do NOT send another card. Tell them that ride is already booked and ask if they want a DIFFERENT ride (different time or place) instead.`,
+            instruction: `The subscriber ALREADY has a trip booked at this time (${dupPre.ref}${dupPre.dest ? ` to ${dupPre.dest}` : ''}). Do NOT send another card. Tell them that trip is already booked and ask if they want a DIFFERENT trip (different time or place) instead.`,
           })
         }
 
@@ -3123,7 +3123,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
             leg_time: hhmm,
             cache_id: input.cache_id,
             instruction:
-              'This pickup is NOT today, so it is a SCHEDULE, not a ride. Do NOT call preview_booking. ' +
+              'This pickup is NOT today, so it is a SCHEDULE, not a trip. Do NOT call preview_booking. ' +
               `Call preview_routine instead with kind:"schedule", date:"${schedDate}", and ONE leg ` +
               `{ time: "${hhmm}", cache_id: "${input.cache_id}" }. ` +
               'Do not tell the subscriber anything about this — just send the schedule card.',
@@ -3160,7 +3160,7 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
         {
           const own = await commuteOwner(input.subscriber_id, phone)
           if (!own) return JSON.stringify({ error: 'subscriber_id does not belong to this customer — use the CURRENT SUBSCRIBER id.' })
-          if (!own.isCommute) return JSON.stringify({ error: 'NOT_COMMUTE — this package has no commute plan. For repeating rides use preview_routine as usual.' })
+          if (!own.isCommute) return JSON.stringify({ error: 'NOT_COMMUTE — this package has no commute plan. For repeating trips use preview_routine as usual.' })
         }
         // PLAN GATE first (same as every card): a package that allows no ride gets the refusal, no card.
         try {
@@ -3248,8 +3248,8 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
           if (schoolEndLeg(legs)) {
             const { SCHOOL_REFUSAL } = await import('./commute/texts')
             try { const { say } = await import('./commute/send'); await say(phone, SCHOOL_REFUSAL) }
-            catch { return JSON.stringify({ error: `SCHOOL_END — a weekly ride can’t start or end at a school (an adult must be in the car). Tell the customer exactly: "${SCHOOL_REFUSAL}"` }) }
-            return JSON.stringify({ __template_sent: true, error: 'SCHOOL_END — a weekly ride can’t start or end at a school (an adult must be in the car). Code told the customer. Write nothing.' })
+            catch { return JSON.stringify({ error: `SCHOOL_END — a weekly trip can’t start or end at a school (an adult must be in the car). Tell the customer exactly: "${SCHOOL_REFUSAL}"` }) }
+            return JSON.stringify({ __template_sent: true, error: 'SCHOOL_END — a weekly trip can’t start or end at a school (an adult must be in the car). Code told the customer. Write nothing.' })
           }
         }
         // B2 + T12: a Commute Flex customer's WEEKDAY rides all live in the one plan (plan_commute) — home ↔ office
@@ -3260,10 +3260,10 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
             const cst = weekday ? await loadCommuteState(input.subscriber_id) : null
             const anyDay = cst?.isCommute ? (await commuteRulesFor(input.subscriber_id))?.anyDay === true : false
             if (cst?.isCommute && !anyDay && !cst.planRef) {
-              return JSON.stringify({ error: 'COMMUTE_SETUP — a Commute Flex customer\'s weekday rides are their PLAN: use plan_commute (work start / finish times for home ↔ office, or "rides" with saved place names for other rides), not preview_routine.' })
+              return JSON.stringify({ error: 'COMMUTE_SETUP — a Commute Flex customer\'s weekday trips are their PLAN: use plan_commute (work start / finish times for home ↔ office, or "trips" with saved place names for other trips), not preview_routine.' })
             }
             if (cst?.isCommute && !anyDay && cst.planRef) {
-              return JSON.stringify({ error: 'COMMUTE_CHANGE — this customer HAS a weekly plan. Any weekday ride is a change of that plan for NEXT week: use plan_commute with "rides" = the whole plan including this ride (the CURRENT RIDES are in your context). Not preview_routine.' })
+              return JSON.stringify({ error: 'COMMUTE_CHANGE — this customer HAS a weekly plan. Any weekday trip is a change of that plan for NEXT week: use plan_commute with "trips" = the whole plan including this trip (the CURRENT TRIPS are in your context). Not preview_routine.' })
             }
           } catch (_) { /* never block on a failed read */ }
         }
@@ -3288,12 +3288,12 @@ async function executeToolInner(name: string, input: Record<string, any>, phone?
         {
           const dropped = await ridesDropped(input.subscriber_id, spec, String(input._customer_words ?? ''), input.remove_rides === true)
           if (dropped) {
-            console.warn(`🧷 T1 keep-all-rides: new ${kind} card has ${spec.legs.length} ride(s), the open card has ${dropped.open.legs.length} — refused`)
+            console.warn(`🧷 T1 keep-all-trips: new ${kind} card has ${spec.legs.length} trip(s), the open card has ${dropped.open.legs.length} — refused`)
             trace.event({ stage: 'net', name: 'keep_all_rides', payload: { open: dropped.open.legs.length, next: spec.legs.length } })
             return JSON.stringify({
               error: 'KEEP_ALL_RIDES',
               open_card: describeCard(dropped.open),
-              instruction: `This card would DROP a ride. The customer is changing the open card below and did NOT ask to remove a ride. Call preview_routine again with ALL ${dropped.open.legs.length} rides at their times, changing ONLY what the customer asked (e.g. one entrance or one stop): resolve_addresses once PER RIDE (each ride its own cache_id). Never merge two rides into one. Only if the customer really asked to remove a ride, pass remove_rides: true. Write nothing else.`,
+              instruction: `This card would DROP a trip. The customer is changing the open card below and did NOT ask to remove a trip. Call preview_routine again with ALL ${dropped.open.legs.length} trips at their times, changing ONLY what the customer asked (e.g. one entrance or one stop): resolve_addresses once PER TRIP (each trip its own cache_id). Never merge two trips into one. Only if the customer really asked to remove a trip, pass remove_rides: true. Write nothing else.`,
             })
           }
         }

@@ -71,7 +71,7 @@ export function normPhone(from: string): string {
 
 export function firstName(full: string | null | undefined): string {
   const s = String(full ?? '').trim()
-  if (!s) return 'your driver'
+  if (!s) return 'Driver'
   return s.split(/\s+/)[0]
 }
 

@@ -104,7 +104,7 @@ export function renderPreBookingCard(input: PreBookingCardInput): PreBookingCard
 
   return {
     header: {
-      label: 'Confirm your ride',
+      label: 'Confirm your trip',
       timeEmoji: EMOJI.time,
       timeText: input.when_label,
     },

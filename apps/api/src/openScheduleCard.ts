@@ -91,8 +91,8 @@ export function describeCard(spec: ScheduleSpec): string {
   const when = spec.kind === 'schedule'
     ? `one-day schedule for ${spec.dateYMD ?? '?'}`
     : `weekly routine on ${(spec.daysOfWeek ?? []).map(d => WD[d] ?? d).join(', ')}`
-  const rides = spec.legs.map((l, i) => `Ride ${i + 1} at ${l.timeHHMM}: ${(l.waypoints ?? []).map(placeName).join(' → ')}`)
-  return `${when}, ${spec.legs.length} ride${spec.legs.length === 1 ? '' : 's'}:\n` + rides.map(r => `- ${r}`).join('\n')
+  const rides = spec.legs.map((l, i) => `Trip ${i + 1} at ${l.timeHHMM}: ${(l.waypoints ?? []).map(placeName).join(' → ')}`)
+  return `${when}, ${spec.legs.length} trip${spec.legs.length === 1 ? '' : 's'}:\n` + rides.map(r => `- ${r}`).join('\n')
 }
 
 // "remove / cancel / drop / without / only …" in the customer's own words (EN + AR + RU + ZH).

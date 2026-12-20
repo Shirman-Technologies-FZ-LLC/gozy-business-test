@@ -314,7 +314,7 @@ function routeLine(wps: Wp[], from: number[]): string {
 
 async function loadRide(bookingId: string): Promise<Ride | null | 'db'> {
   if (!isUuid(bookingId)) return null
-  const rows = await q<any>('journey ride', sql`
+  const rows = await q<any>('journey trip', sql`
     select b.id, b.booking_ref, b.subscriber_id, b.driver_id, b.status, b.journey_started_at, b.completed_at,
            b.waypoints,
            regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g') as phone,
@@ -352,7 +352,7 @@ function blockText(reason: string, kind: Kind = 'address'): string {
   if (reason === 'finished' && kind === 'stop') return RIDE_FINISHED_NO_STOP
   if (reason === 'moved') return ROUTE_MOVED
   if (reason === 'db') return CHANGE_FAILED
-  if (reason === 'not_yours') return 'That ride isn’t on this number. Anything I can help with?'
+  if (reason === 'not_yours') return 'That trip isn’t on this number. Anything I can help with?'
   return RIDE_FINISHED_NO_CHANGE
 }
 
@@ -984,7 +984,7 @@ async function rideDoorPicked(from: string, ask: { bookingId: string; changeId?:
   const wps = ride.waypoints, last = wps.length - 1
   const t = pick.index
   if (!wps[t] || (t !== last && !stopsAhead(ride).includes(t))) { await sendWithChangeButtons(from, ride.id, ROUTE_MOVED); return true }
-  if (wps[t]?.access_point_id === pick.ap.id) { await sendWhatsAppMessage(from, `${pick.ap.name} is already the entrance for this ride 👍`); return true }
+  if (wps[t]?.access_point_id === pick.ap.id) { await sendWhatsAppMessage(from, `${pick.ap.name} is already the entrance for this trip 👍`); return true }
   const place: Wp = { ...doorWp({ ...wps[t], access_point_use: useFor('address', t, last) } as Wp, pick.ap, pick.others), gate_only: true }
   // AK (15 Oct, evening): a gate change is always free and is not counted as "the first change".
   const charge = 0
@@ -1103,7 +1103,7 @@ function isCourtesyOnly(t: string): boolean {
 
 /** The customer's ride that is under way right now (started, not finished). */
 async function startedRideFor(from: string): Promise<string | null> {
-  const rows = await q<{ id: string }>('journey started ride', sql`
+  const rows = await q<{ id: string }>('journey started trip', sql`
     select b.id from bookings b
       join subscribers s on s.id = b.subscriber_id
      where regexp_replace(coalesce(s.phone, ''), '[^0-9]', '', 'g') = ${normPhone(from)}
@@ -1295,7 +1295,7 @@ async function applyChange(from: string, ch0: Change): Promise<void> {
 
   trace.event({ stage: 'net', name: 'journey_applied', payload: { change_id: ch.id, booking_id: ch.booking_id, kind: ch.kind, charge: Number(ch.charge) } })
   const wps = applied.wps, last = wps.length - 1
-  const driverFirst = applied.driverFirst || 'Your driver'
+  const driverFirst = applied.driverFirst || 'Driver'
   // Done + the 2 buttons again (AK, 11 Oct): adding the next stop is one tap away.
   if (ch.kind === 'remove') {
     const ride = await loadRide(ch.booking_id)
@@ -1322,7 +1322,7 @@ async function applyChange(from: string, ch0: Change): Promise<void> {
     }
   } catch { /* best effort */ }
   try {
-    await remember(from, `[System: during ride ${ch.booking_id.slice(0, 8)} the customer ${ch.kind === 'stop' ? `added a stop at ${customerLabel(p)}` : ch.kind === 'remove' ? `removed the stop at ${customerLabel(p)} (free)` : `changed an address to ${customerLabel(p)}`}. Route now: ${wps.slice(1).map(w => customerLabel(w)).join(' → ')}. Done, nothing pending.]`)
+    await remember(from, `[System: during trip ${ch.booking_id.slice(0, 8)} the customer ${ch.kind === 'stop' ? `added a stop at ${customerLabel(p)}` : ch.kind === 'remove' ? `removed the stop at ${customerLabel(p)} (free)` : `changed an address to ${customerLabel(p)}`}. Route now: ${wps.slice(1).map(w => customerLabel(w)).join(' → ')}. Done, nothing pending.]`)
   } catch { /* memory line is best-effort */ }
   await notifyDriver(ch.id)
 }
@@ -1337,7 +1337,7 @@ async function notifyDriver(changeId: string): Promise<void> {
      returning id, booking_id, kind, target_index, insert_index, place, notify_attempts`)
   if (!rows || !rows.length) return
   const ch = rows[0]
-  const info = await q<any>('journey notify ride', sql`
+  const info = await q<any>('journey notify trip', sql`
     select b.driver_id, b.booking_ref, b.waypoints, coalesce(s.name, '') as customer_name
       from bookings b left join subscribers s on s.id = b.subscriber_id
      where b.id = ${ch.booking_id}::uuid limit 1`)
@@ -1461,7 +1461,7 @@ export async function journeyTick(): Promise<void> {
        where state = 'applying' and updated_at < now() - interval '2 minutes'
        returning id, booking_id`)
     for (const s of stuck ?? []) {
-      try { await sendOpsAlert('Journey change stuck', s.booking_id.slice(0, 8), 'Check the ride route — see journey_changes') } catch { /* best effort */ }
+      try { await sendOpsAlert('Journey change stuck', s.booking_id.slice(0, 8), 'Check the trip route — see journey_changes') } catch { /* best effort */ }
     }
   } catch (e: any) {
     console.warn('[journey] tick failed:', e?.message)

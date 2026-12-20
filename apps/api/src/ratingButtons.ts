@@ -55,10 +55,10 @@ async function sendStarMenu(to: string, bookingId: string): Promise<void> {
     type: 'interactive',
     interactive: {
       type: 'list',
-      header: { type: 'text', text: 'How was your ride?' },
+      header: { type: 'text', text: 'How was your trip?' },
       body: { text: 'Please kindly choose a rating 🙏' },   // AK 20 Nov (review 3.9)
       action: {
-        button: 'Rate your ride',
+        button: 'Rate your trip',
         sections: [
           {
             title: 'Your rating',
@@ -89,7 +89,7 @@ export async function handleRatingOpen(from: string, bookingId: string): Promise
   } catch (e: any) {
     console.error('[rating] failed to send star menu:', e?.message)
     // Fallback: let them reply with a number.
-    await sendWhatsAppMessage(from, 'How was your ride? Reply with a number 1–5 (5 = excellent). 🙏')
+    await sendWhatsAppMessage(from, 'How was your trip? Reply with a number 1–5 (5 = excellent). 🙏')
   }
 }
 
@@ -99,7 +99,7 @@ export async function handleRatingReply(from: string, bookingId: string, stars: 
   } catch (e: any) {
     // A star tap must never leave the customer with nothing — send a soft ack.
     console.error('[rating] save failed:', e?.message)
-    try { await sendWhatsAppMessage(from, 'Thanks for rating your ride! 🙌') } catch {}
+    try { await sendWhatsAppMessage(from, 'Thanks for rating your trip! 🙌') } catch {}
   }
 }
 
@@ -111,7 +111,7 @@ async function saveRatingAndReply(from: string, bookingId: string, stars: number
         returning driver_id, subscriber_id`
   ))
   if (claimed.length === 0) {
-    await sendWhatsAppMessage(from, 'You’ve already rated this ride — thank you! 🙌')
+    await sendWhatsAppMessage(from, 'You’ve already rated this trip — thank you! 🙌')
     return
   }
   const driverId = claimed[0].driver_id as string | null
@@ -130,11 +130,11 @@ async function saveRatingAndReply(from: string, bookingId: string, stars: number
   }
 
   if (stars >= 4) {
-    await sendWhatsAppMessage(from, 'Thank you for your rating ⭐\nSee you on your next ride!')   // AK 20 Nov (review 3.9)
+    await sendWhatsAppMessage(from, 'Thank you for your rating ⭐\nSee you on your next trip!')   // AK 20 Nov (review 3.9)
   } else {
     await sendWhatsAppMessage(
       from,
-      'We are sorry the ride was not great 🙏\nPlease kindly tell us what went wrong.'
+      'We are sorry the trip was not great 🙏\nPlease kindly tell us what went wrong.'
     )
     // Raise an ops incident so the team can follow up on a poor ride.
     try {

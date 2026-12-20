@@ -351,9 +351,9 @@ function buildNudgeMessage(
   const loc      = location ? ` at ${location}` : '';
 
   if (nudgeType === '24h') {
-    return `${name} — ${eventName} is tomorrow at ${timeStr}${loc}. Should I plan a ride?`;
+    return `${name} — ${eventName} is tomorrow at ${timeStr}${loc}. Should I plan a trip?`;
   } else {
-    return `Heads up — ${eventName} starts at ${timeStr}${loc}. Still need a ride?`;
+    return `Heads up — ${eventName} starts at ${timeStr}${loc}. Still need a trip?`;
   }
 }
 

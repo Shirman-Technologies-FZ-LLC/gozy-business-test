@@ -174,7 +174,7 @@ export async function runEtaWatch(eta: EtaFn = googleEta): Promise<{ checked: nu
     if (res === 'late') late++
   }
   for (let i = 0; i < rides.length; i += PARALLEL) {
-    await Promise.all(rides.slice(i, i + PARALLEL).map(r => one(r).catch((e: any) => console.warn('[eta] ride skipped:', e?.message))))
+    await Promise.all(rides.slice(i, i + PARALLEL).map(r => one(r).catch((e: any) => console.warn('[eta] trip skipped:', e?.message))))
   }
   return { checked, late, notLeft }
 }

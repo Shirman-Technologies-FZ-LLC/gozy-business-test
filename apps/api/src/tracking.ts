@@ -131,7 +131,7 @@ export async function getTrackingPosition(token: string) {
   if (finishedAt && Date.now() > finishedAt.getTime() + 30 * 60 * 1000) return { expired: true, status: pageStatusOf(booking) }
 
   // 3. Driver card.
-  const driverName   = booking._d_name ? String(booking._d_name) : 'Your driver'
+  const driverName   = booking._d_name ? String(booking._d_name) : 'Driver'
   const vehicleModel = booking._d_model ? String(booking._d_model) : 'Comfort vehicle'
   const vehiclePlate = booking._d_plate ? String(booking._d_plate) : ''
 

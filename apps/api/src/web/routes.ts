@@ -334,7 +334,7 @@ web.post('/checkout/session', rateLimit('session', 20, 10 * 60), async (c) => {
   try {
     stripeSession = await createCheckoutSession({
       sessionRowId: row.id,
-      productName: `gozy ${plan.name} · ${plan.trips} ride tokens · ${plan.km.toLocaleString('en-US')} km · ${webEnv.planDays} days`,
+      productName: `gozy ${plan.name} · ${plan.trips} trip tokens · ${plan.km.toLocaleString('en-US')} km · ${webEnv.planDays} days`,
       amountAed: money.total,
       description: queuedRenewal
         ? `Renewal for ${member!.member_ref} · ${prettyDate(from)} – ${prettyDate(until)} · one-time payment · no auto-renewal`
@@ -958,7 +958,7 @@ web.post('/waitlist', rateLimit('waitlist', 5, 10 * 60), async (c) => {
 
 /** AK, 1 Nov: "Renewed ✅ Commute Flex · 44 ride tokens + 880 km · Wed 9 Dec – Thu 7 Jan" */
 export function renewedText(plan: Plan, startsOn: Date, until: Date): string {
-  return `Renewed ✅ ${plan.name} · ${plan.trips} ride tokens + ${plan.km.toLocaleString('en-US')} km · ${dayLabel(startsOn)} – ${dayLabel(until)}`
+  return `Renewed ✅ ${plan.name} · ${plan.trips} trip tokens + ${plan.km.toLocaleString('en-US')} km · ${dayLabel(startsOn)} – ${dayLabel(until)}`
 }
 
 /**
@@ -1106,7 +1106,7 @@ web.post('/topup/session', rateLimit('topup-session', 40, 10 * 60), async (c) =>
   try {
     stripeSession = await createCheckoutSession({
       sessionRowId: row.id,
-      productName: `gozy top-up · ${tokens} ride tokens + ${km.toLocaleString('en-US')} km`,
+      productName: `gozy top-up · ${tokens} trip tokens + ${km.toLocaleString('en-US')} km`,
       amountAed: total,
       description: `For gozy ID ${m.member_ref} · ends with the package on ${prettyDate(expiry)} · one-time payment`,
       metadata: { session_row_id: row.id, kind: 'topup', pack: pack.key, qty: String(qty), gozy_id: m.member_ref ?? '' },
@@ -1138,7 +1138,7 @@ async function topupSummary(row: typeof checkout_sessions.$inferSelect) {
 
 /** AK, 1 Nov — the WhatsApp confirmation after a top-up (a receipt, no approval step). */
 export function topupText(a: { ref: string; name: string; tokens: number; km: number; balTokens: number; balKm: number; until: Date; total: number }): string {
-  return `Top-up added ✅\ngozy ID ${a.ref} · ${a.name}\n+${a.tokens} ride tokens + ${a.km.toLocaleString('en-US')} km\n` +
+  return `Top-up added ✅\ngozy ID ${a.ref} · ${a.name}\n+${a.tokens} trip tokens + ${a.km.toLocaleString('en-US')} km\n` +
     `Balance: ${tokenNumber(a.balTokens)} tokens + ${a.balKm.toLocaleString('en-US')} km\n` +
     `Valid until ${dayLabel(a.until)} · receipt AED ${a.total.toLocaleString('en-US')} by email`
 }

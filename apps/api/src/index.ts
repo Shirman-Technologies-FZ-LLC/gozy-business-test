@@ -175,7 +175,7 @@ app.post('/api/internal/ride-completed', async (c) => {
     const result = await completeRideBilling(bookingId)
     return c.json(result)
   } catch (err: any) {
-    console.error('Ride completion error:', err)
+    console.error('Trip completion error:', err)
     return c.json({ error: 'server_error' }, 500)
   }
 })
@@ -637,7 +637,7 @@ app.post('/api/whatsapp/inbound', async (c) => {
           // 24b fix 5: a PDF answering "where should we stop / go instead?" during the ride.
           try { if (await handleJourneyMedia(from, { kind: 'document', base64, mimeType: 'application/pdf', caption })) return }
           catch (e: any) { console.warn('[journey] PDF hook failed, AI reads it:', e?.message) }
-          const text  = caption || 'Please read this document and extract any event, location, date, time, or address information relevant to planning a ride.'
+          const text  = caption || 'Please read this document and extract any event, location, date, time, or address information relevant to planning a trip.'
           const reply = await handleMessage(from, text, undefined, { base64, mimeType: 'application/pdf' })
           if (reply && reply.trim()) await sendWhatsAppMessage(from, reply)
         })

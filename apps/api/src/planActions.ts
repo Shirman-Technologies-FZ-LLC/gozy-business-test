@@ -176,7 +176,7 @@ export async function heldRideIds(subscriberId: string): Promise<string[]> {
        where subscriber_id = ${subscriberId}::uuid and kind = 'skip'
          and (status = 'held' or (status = 'running' and result->>'hold' = 'true'))
          and created_at > now() - interval '1 day'`)).map((r: any) => String(r.id))
-  } catch (e: any) { console.warn('[planActions] held rides not read:', e?.message); return [] }
+  } catch (e: any) { console.warn('[planActions] held trips not read:', e?.message); return [] }
 }
 
 /** Plan rides (RS / S) of this customer that are still open, between two Dubai dates. */
@@ -339,14 +339,14 @@ export async function askSkip(sub: Sub, o: { from?: string; to?: string; part: P
   // One ride by its number (or a tap on the list / "Skip this ride" / B3: the check-in card's ❌ Cancel).
   if (o.rideRef) {
     const r = await rideByRef(sub.id, o.rideRef)
-    if (!r) { await say(sub.phone, 'I couldn’t find that ride. Tell me which one and I’ll help 🙂'); return { sent: true, note: 'ride not found' } }
+    if (!r) { await say(sub.phone, 'I couldn’t find that trip. Tell me which one and I’ll help 🙂'); return { sent: true, note: 'trip not found' } }
     if (!(OPEN as readonly string[]).includes(r.status)) {
-      await say(sub.phone, r.status === 'cancelled' ? 'That ride is already cancelled ✅' : 'That ride can no longer be changed here.')
-      return { sent: true, note: `ride ${r.status}` }
+      await say(sub.phone, r.status === 'cancelled' ? 'That trip is already cancelled ✅' : 'That trip can no longer be changed here.')
+      return { sent: true, note: `trip ${r.status}` }
     }
     if ((await heldRideIds(sub.id)).includes(r.id)) {
-      await say(sub.phone, 'That ride is already cancelled ✅')
-      return { sent: true, note: 'ride already cancelled by the customer (inside the Undo time)' }
+      await say(sub.phone, 'That trip is already cancelled ✅')
+      return { sent: true, note: 'trip already cancelled by the customer (inside the Undo time)' }
     }
     return quoteRides(sub, [r], [], 'both', null, o.wording)
   }
@@ -358,7 +358,7 @@ export async function askSkip(sub: Sub, o: { from?: string; to?: string; part: P
   const rides = await planRidesBetween(sub.id, from, to, o.part)
   const future = await futureRidesBetween(sub.id, from, to, o.part)
   if (!rides.length && !future.length) {
-    await say(sub.phone, `I couldn’t find any planned rides ${from === to ? `on ${dayLabel(new Date(`${from}T08:00:00Z`))}` : 'on those days'}. Your plan stays as it is 🙂`)
+    await say(sub.phone, `I couldn’t find any planned trips ${from === to ? `on ${dayLabel(new Date(`${from}T08:00:00Z`))}` : 'on those days'}. Your plan stays as it is 🙂`)
     return { sent: true, note: 'nothing to skip' }
   }
   return quoteRides(sub, rides, future, o.part, { from, to })
@@ -371,13 +371,13 @@ async function sendRideList(sub: Sub): Promise<{ sent: boolean; note: string }> 
     where b.subscriber_id = ${sub.id}::uuid and b.group_ref like 'RS%' and b.status in ${OPEN_SQL}
       and b.scheduled_for > now()
     order by b.scheduled_for limit 12`)).map(toRide).filter(r => !held.includes(r.id)).slice(0, 10)
-  if (!rows.length) { await say(sub.phone, 'You have no planned rides coming up.'); return { sent: true, note: 'no rides' } }
+  if (!rows.length) { await say(sub.phone, 'You have no planned trips coming up.'); return { sent: true, note: 'no trips' } }
   const list: ListRow[] = rows.map(r => ({
     id: `pa_pick:${r.id}`,
     title: `${dayLabel(r.scheduled_for)} · ${timeLabel(r.scheduled_for)}`.slice(0, 24),
     description: routeLabel(r.waypoints).slice(0, 72) || undefined,
   }))
-  const text = 'Which ride would you like to cancel?'
+  const text = 'Which trip would you like to cancel?'
   try { await sendList(sub.phone, text, 'Choose', list) }
   catch (e: any) {
     console.warn('[planActions] list failed:', e?.message)
@@ -395,34 +395,34 @@ async function quoteRides(sub: Sub, rides: Ride[], future: FutureRide[], part: P
   const all = [...rides.map(r => r.scheduled_for), ...future.map(f => new Date(f.pickup_at))].sort((a, b) => a.getTime() - b.getTime())
   const first = all[0], last = all[all.length - 1]
   const sameDay = dubaiYmd(first) === dubaiYmd(last)
-  let text: string, yes: string, keep = 'Keep my rides'
+  let text: string, yes: string, keep = 'Keep my trips'
   if (n === 1 && rides.length === 1 && late.length === 1) {
     // Scenarios 10 / 11 — inside the last hour, or the driver is on the way: 1 token.
     const r = rides[0]
     const mins = Math.max(0, Math.round((r.scheduled_for.getTime() - Date.now()) / 60000))
     text = r.en_route_at
       ? `Driver is already on the way 🚗\nCancelling now costs *${tokenLabel(charge)}*.\nWould you like to cancel?`
-      : `Your ${timeLabel(r.scheduled_for)} ride starts in ${mins} minutes.\nCancelling now costs *${tokenLabel(charge)}*.\nWould you like to cancel?`
-    yes = '✅ Yes, cancel'; keep = 'Keep my ride'
+      : `Your ${timeLabel(r.scheduled_for)} trip starts in ${mins} minutes.\nCancelling now costs *${tokenLabel(charge)}*.\nWould you like to cancel?`
+    yes = '✅ Yes, cancel'; keep = 'Keep my trip'
   } else if (n === 1) {
     // one ride, free (typed, the list, or the check-in card) — AK 19 Nov: day name + date, the route on its own line
     const d = first, route = routeLabel(rides[0]?.waypoints ?? future[0]?.waypoints)
-    text = `Cancel your ride on *${dayLabel(d)}, ${timeLabel(d)}*?${route ? `\n${route}` : ''}\nIt's free 🆓`
-    yes = '✅ Yes, cancel'; keep = 'Keep my ride'
+    text = `Cancel your trip on *${dayLabel(d)}, ${timeLabel(d)}*?${route ? `\n${route}` : ''}\nIt's free 🆓`
+    yes = '✅ Yes, cancel'; keep = 'Keep my trip'
   } else {
     const costLine = charge > 0
-      ? `It's free, except ${late.map(r => `the ${timeLabel(r.scheduled_for)} ride`).join(' and ')} (starts within the hour): ${tokenLabel(charge)}.`
+      ? `It's free, except ${late.map(r => `the ${timeLabel(r.scheduled_for)} trip`).join(' and ')} (starts within the hour): ${tokenLabel(charge)}.`
       : `It's free 🆓`
     if (sameDay && part === 'both') {
       const lines = [...rides.map(r => ({ d: r.scheduled_for, w: r.waypoints })), ...future.map(f => ({ d: new Date(f.pickup_at), w: f.waypoints }))]
         .sort((a, b) => a.d.getTime() - b.d.getTime()).map(x => `• ${timeLabel(x.d)} ${routeLabel(x.w)}`)
-      text = `Cancel ${n === 2 ? 'both' : 'all'} rides on *${dayLabel(first)}*?\n${lines.join('\n')}\n${costLine}`
+      text = `Cancel ${n === 2 ? 'both' : 'all'} trips on *${dayLabel(first)}*?\n${lines.join('\n')}\n${costLine}`
       yes = n === 2 ? '✅ Yes, cancel both' : '✅ Yes, cancel all'
     } else {
       const span = sameDay ? dayLabel(first) : `${dayLabel(first).replace(/ [A-Za-z]{3}$/, m => dubaiYmd(first).slice(0, 7) === dubaiYmd(last).slice(0, 7) ? '' : m)} – ${dayLabel(last)}`
-      const which = part === 'morning' ? 'the morning rides' : part === 'evening' ? 'the evening rides' : 'all rides'
-      const stay = part === 'morning' ? '\nEvening rides stay.' : part === 'evening' ? '\nMorning rides stay.' : ''
-      text = `Cancel ${which} *${span}* (${n} rides)?${stay}\n${costLine}`
+      const which = part === 'morning' ? 'the morning trips' : part === 'evening' ? 'the evening trips' : 'all trips'
+      const stay = part === 'morning' ? '\nEvening trips stay.' : part === 'evening' ? '\nMorning trips stay.' : ''
+      text = `Cancel ${which} *${span}* (${n} trips)?${stay}\n${costLine}`
       yes = part === 'both' ? '✅ Yes, cancel all' : '✅ Yes, cancel'
     }
   }
@@ -434,7 +434,7 @@ async function quoteRides(sub: Sub, rides: Ride[], future: FutureRide[], part: P
   })
   await ask(sub.phone, text, [{ id: `pa_yes:${id}`, title: yes }, { id: `pa_keep:${id}`, title: keep }])
   log('skip_asked', { action_id: id, subscriber_id: sub.id, rides: rides.length, future: future.length, charge, range })
-  return { sent: true, note: `asked to skip ${n} ride(s)` }
+  return { sent: true, note: `asked to skip ${n} trip(s)` }
 }
 
 async function activeGroups(subscriberId: string): Promise<Array<{ group_ref: string; group_type: string }>> {
@@ -450,7 +450,7 @@ function planWord(groups: Array<{ group_ref: string; group_type: string }>): str
 export async function askCancelPlan(sub: Sub): Promise<{ sent: boolean; note: string }> {
   const groups = await activeGroups(sub.id)
   if (!groups.length) { await say(sub.phone, 'You don’t have an active commute plan right now.'); return { sent: true, note: 'no plan' } }
-  const text = `Cancel your whole commute plan?\nAll your coming rides will be cancelled.\nIt's free 🆓`   // AK 19 Nov (2.7)
+  const text = `Cancel your whole commute plan?\nAll your coming trips will be cancelled.\nIt's free 🆓`   // AK 19 Nov (2.7)
   const id = await insertAction({ subscriber_id: sub.id, kind: 'cancel_plan', group_ref: groups.map(g => g.group_ref).join(','), summary: text })
   await ask(sub.phone, text, [{ id: `pa_yes:${id}`, title: '✅ Yes, cancel plan' }, { id: `pa_keep:${id}`, title: 'Keep my plan' }])
   log('cancel_plan_asked', { action_id: id, subscriber_id: sub.id, groups: groups.map(g => g.group_ref) })
@@ -465,13 +465,13 @@ async function driverFirstName(driverId: string | null): Promise<string> {
 
 export async function tellNextRide(sub: Sub): Promise<{ sent: boolean; note: string }> {
   const r = await nextOpenRide(sub.id)
-  if (!r) { await say(sub.phone, 'You have no upcoming rides right now.'); return { sent: true, note: 'no ride' } }
+  if (!r) { await say(sub.phone, 'You have no upcoming trips right now.'); return { sent: true, note: 'no trip' } }
   const drv = await driverFirstName(r.driver_id)
-  const text = `Your next ride: *${dayLabel(r.scheduled_for)} · ${timeLabel(r.scheduled_for)}* ${routeLabel(r.waypoints)}${drv ? ` with ${drv}` : ''} 🚗${await balanceLine(sub.id)}`
-  const btn = r.group_ref ? { id: `pa_skip1:${r.id}`, title: '❌ Cancel this ride' } : { id: `cancel_ride:${r.id}`, title: 'Cancel' }
+  const text = `Your next trip: *${dayLabel(r.scheduled_for)} · ${timeLabel(r.scheduled_for)}* ${routeLabel(r.waypoints)}${drv ? ` with ${drv}` : ''} 🚗${await balanceLine(sub.id)}`
+  const btn = r.group_ref ? { id: `pa_skip1:${r.id}`, title: '❌ Cancel this trip' } : { id: `cancel_ride:${r.id}`, title: 'Cancel' }
   try { await sendReplyButtons(sub.phone, text, [btn]) } catch { await sendWhatsAppMessage(sub.phone, text) }
   await remember(sub.phone, text)
-  return { sent: true, note: 'next ride sent' }
+  return { sent: true, note: 'next trip sent' }
 }
 
 /** B3: "my rides tomorrow" — the plan rides of one day (default tomorrow), in order. */
@@ -479,10 +479,10 @@ export async function tellDayRides(sub: Sub, ymd?: string): Promise<{ sent: bool
   const day = isYmd(ymd) ? String(ymd) : addDaysYmd(dubaiYmd(new Date()), 1)
   const rides = await planRidesBetween(sub.id, day, day, 'both')
   const label = dayLabel(new Date(`${day}T08:00:00Z`))
-  if (!rides.length) { await say(sub.phone, `You have no commute rides on *${label}* 🙂`); return { sent: true, note: 'no rides that day' } }
+  if (!rides.length) { await say(sub.phone, `You have no commute trips on *${label}* 🙂`); return { sent: true, note: 'no trips that day' } }
   const lines = rides.map(r => `• ${timeLabel(r.scheduled_for)} ${routeLabel(r.waypoints)}`)
-  await say(sub.phone, `Your rides on *${label}*:\n${lines.join('\n')}`)
-  return { sent: true, note: `${rides.length} ride(s) listed` }
+  await say(sub.phone, `Your trips on *${label}*:\n${lines.join('\n')}`)
+  return { sent: true, note: `${rides.length} trip(s) listed` }
 }
 
 /** "What is my plan?" — three answers (AK 19 Nov, review 2.5):
@@ -498,8 +498,8 @@ export async function sendMyPlan(sub: Sub): Promise<{ sent: boolean; note: strin
   } catch (e: any) { console.warn('[planActions] plan card failed:', e?.message) }
   if (got === 'sent') return { sent: true, note: 'plan card sent' }
   if (got === 'no_rides') {
-    await say(sub.phone, 'You have no rides this week 🙂\nYour plan continues next week.')
-    return { sent: true, note: 'no rides this week (all cancelled) — the plan itself continues' }
+    await say(sub.phone, 'You have no trips this week 🙂\nYour plan continues next week.')
+    return { sent: true, note: 'no trips this week (all cancelled) — the plan itself continues' }
   }
   if (got === 'no_plan' && !(await activeGroups(sub.id)).length) {
     const text = 'You don’t have a commute plan yet 🙂\nShall we set it up now?'
@@ -518,9 +518,9 @@ export async function tellChangeRide(sub: Sub, o: { from?: string; part: Part; r
     const rs = await planRidesBetween(sub.id, String(o.from), String(o.from), o.part)
     if (rs.length === 1) r = rs[0]
   }
-  const text = 'This week’s times and places are fixed, so I can’t change this ride. You can cancel it instead, or change your plan for next week.'
+  const text = 'This week’s times and places are fixed, so I can’t change this trip. You can cancel it instead, or change your plan for next week.'
   if (r && r.group_ref && (OPEN as readonly string[]).includes(r.status)) {
-    await ask(sub.phone, text, [{ id: `pa_skip1:${r.id}`, title: '❌ Cancel this ride' }, { id: 'pa_noop', title: 'Keep' }])
+    await ask(sub.phone, text, [{ id: `pa_skip1:${r.id}`, title: '❌ Cancel this trip' }, { id: 'pa_noop', title: 'Keep' }])
   } else {
     await say(sub.phone, text)
   }
@@ -578,8 +578,8 @@ export async function onYes(phone: string, actionId: string): Promise<void> {
     }
     a.booking_ids = keepIds
     if (!keepIds.length && !a.future.length) {
-      await finishAction(a.id, 'failed', { reason: 'rides already started' })
-      await say(phone, 'That ride has already started, so it can’t be cancelled now.')
+      await finishAction(a.id, 'failed', { reason: 'trips already started' })
+      await say(phone, 'That trip has already started, so it can’t be cancelled now.')
       return
     }
     if (wentUp) {
@@ -594,7 +594,7 @@ export async function onYes(phone: string, actionId: string): Promise<void> {
     if (res.ok) void import('./commute/checkin').then(m => m.commuteNudge(sub.id)).catch(() => {})
   } else if (a.kind === 'cancel_plan') {
     const res = await runCancelPlan(a)
-    if (res.ok) await say(phone, `Your commute plan is cancelled ✅\nWeekend rides still work.\nYou can set a new plan anytime.`)   // AK 19 Nov (2.7)
+    if (res.ok) await say(phone, `Your commute plan is cancelled ✅\nWeekend trips still work.\nYou can set a new plan anytime.`)   // AK 19 Nov (2.7)
     else await failed(sub, a, res.problem)
   } else {
     await finishAction(a.id, 'failed', { reason: `unknown kind ${a.kind}` })
@@ -609,7 +609,7 @@ export async function onKeep(phone: string, actionId: string): Promise<void> {
     where id = ${actionId}::uuid and subscriber_id = ${sub.id}::uuid and status = 'quoted'
     returning kind`))[0]
   if (!r) return
-  await say(phone, r.kind === 'cancel_plan' ? 'Kept 👍 Your plan stays on.' : 'Kept 👍 Your rides stay as planned.')
+  await say(phone, r.kind === 'cancel_plan' ? 'Kept 👍 Your plan stays on.' : 'Kept 👍 Your trips stay as planned.')
   log('kept', { action_id: actionId, subscriber_id: sub.id })
 }
 
@@ -690,7 +690,7 @@ async function markCard(phone: string, bookingId: string, emoji: string): Promis
 export async function holdCancel(sub: Sub, bookingId: string): Promise<'held' | 'ask' | 'done'> {
   const r = await rideByRef(sub.id, bookingId)
   if (!r || !r.group_ref || !(OPEN as readonly string[]).includes(r.status)) return 'ask'
-  if ((await heldRideIds(sub.id)).includes(r.id)) { await say(sub.phone, 'That ride is already cancelled ✅'); return 'done' }
+  if ((await heldRideIds(sub.id)).includes(r.id)) { await say(sub.phone, 'That trip is already cancelled ✅'); return 'done' }
   if (r.en_route_at || (await chargeOf(r)) > 0) return 'ask'                 // costs a token → the question with the price, as before
   const ref = r.booking_ref ?? 'ride', when = rideWhen(r.scheduled_for)
   const text = CT.CANCELLED_FREE(ref, when)
@@ -711,7 +711,7 @@ export async function holdCancel(sub: Sub, bookingId: string): Promise<'held' | 
   try { await sendReplyButtons(sub.phone, text, [{ id: `ck_undo:${r.id}`, title: CT.UNDO_TITLE }]) }
   catch (e: any) { console.warn('[planActions] Undo button failed, text only:', e?.message); await sendWhatsAppMessage(sub.phone, text) }
   await remember(sub.phone, text)
-  await memo(sub.phone, `[System: the customer tapped ❌ Cancel on the check-in card. Commute ride ${ref} (${when}) is cancelled, free of charge. For ${HOLD_MIN} minutes they can tap ↩️ Undo under that message to bring it back (only that button can). Do not cancel it again and do not ask them to confirm.]`)
+  await memo(sub.phone, `[System: the customer tapped ❌ Cancel on the check-in card. Commute trip ${ref} (${when}) is cancelled, free of charge. For ${HOLD_MIN} minutes they can tap ↩️ Undo under that message to bring it back (only that button can). Do not cancel it again and do not ask them to confirm.]`)
   log('cancel_held', { action_id: String(got.id), subscriber_id: sub.id, booking_id: r.id, ref })
   return 'held'
 }
@@ -745,7 +745,7 @@ export async function undoCancel(sub: Sub, bookingId: string): Promise<'undone' 
   await markCard(sub.phone, bookingId, c.checkedIn ? '✅' : '')     // ❌ off; a checked-in ride gets its ✅ back
   const ref = r!.booking_ref ?? 'ride', when = rideWhen(r!.scheduled_for)
   await say(sub.phone, CT.UNDONE(ref, when))
-  await memo(sub.phone, `[System: the customer tapped ↩️ Undo. Commute ride ${ref} (${when}) is back on as planned — nothing is cancelled and nothing is pending.]`)
+  await memo(sub.phone, `[System: the customer tapped ↩️ Undo. Commute trip ${ref} (${when}) is back on as planned — nothing is cancelled and nothing is pending.]`)
   log('cancel_undone', { action_id: String(rows[0].id), subscriber_id: sub.id, booking_id: bookingId, ref })
   return 'undone'
 }
@@ -769,7 +769,7 @@ export async function runCancelHolds(): Promise<number> {
       }
       n++
       if (sub) {
-        await memo(sub.phone, `[System: commute ride ${a.result?.ref ?? ''} (${a.result?.when ?? ''}) is now finally cancelled, free of charge. The Undo time is over — it cannot be brought back; a new ride can be booked instead.]`)
+        await memo(sub.phone, `[System: commute trip ${a.result?.ref ?? ''} (${a.result?.when ?? ''}) is now finally cancelled, free of charge. The Undo time is over — it cannot be brought back; a new trip can be booked instead.]`)
         void import('./commute/checkin').then(m => m.commuteNudge(sub.id)).catch(() => {})   // the next ride's check-in card, if it is due
       }
     } catch (e: any) {
@@ -843,13 +843,13 @@ async function runSkip(a: ActionRow, o: { free: boolean }): Promise<SkipResult> 
     const open = rowsOf(await db.execute(sql`
       select 1 from bookings where group_ref = ${f.group_ref} and scheduled_for = ${f.pickup_at}::timestamptz and status in ${OPEN_SQL} limit 1`))[0]
     if (occ?.status === 'skipped' && !open) futureSkipped++
-    else problems.push(`future ${f.group_ref} ${f.pickup_at}: ${occ?.status ?? 'missing'}${open ? ' + open ride' : ''}`)
+    else problems.push(`future ${f.group_ref} ${f.pickup_at}: ${occ?.status ?? 'missing'}${open ? ' + open trip' : ''}`)
   }
   const ok = stillOpen === 0 && problems.length === 0
   const result = { cancelled, future_skipped: futureSkipped, charge, still_open: stillOpen, problems }
   await finishAction(a.id, ok ? 'done' : 'failed', result)
   log('skip_done', { action_id: a.id, subscriber_id: a.subscriber_id, by: a.created_by, ...result }, ok)
-  return { ok, cancelled, futureSkipped, charge, problem: ok ? undefined : (problems[0] ?? `${stillOpen} ride(s) still open`) }
+  return { ok, cancelled, futureSkipped, charge, problem: ok ? undefined : (problems[0] ?? `${stillOpen} trip(s) still open`) }
 }
 
 async function nextPlanRideAfter(subscriberId: string, after: Date): Promise<Date | null> {
@@ -880,7 +880,7 @@ async function reportSkip(sub: Sub, a: ActionRow, res: SkipResult, byOps: boolea
     const cont = await nextPlanRideAfter(sub.id, last)
     const span = a.future.length + a.booking_ids.length
     const multiDay = span > 2
-    text = `Cancelled ✅ ${n} rides.${res.charge > 0 ? ` It was ${tokenLabel(res.charge)}.` : ' No charge.'}`
+    text = `Cancelled ✅ ${n} trips.${res.charge > 0 ? ` It was ${tokenLabel(res.charge)}.` : ' No charge.'}`
     text += cont && multiDay ? `\nYour plan continues on ${dayLabel(cont)}.` : '\nYour plan continues as normal.'
     if (res.charge > 0) text += await balanceLine(sub.id)
   }
@@ -920,7 +920,7 @@ async function runCancelPlan(a: ActionRow): Promise<{ ok: boolean; planWord: str
   const result = { groups: refs, open_groups: Number(left?.groups ?? -1), open_rides: Number(left?.rides ?? -1), pushed: withDriver.length, problems }
   await finishAction(a.id, ok ? 'done' : 'failed', result)
   log('cancel_plan_done', { action_id: a.id, subscriber_id: a.subscriber_id, by: a.created_by, ...result }, ok)
-  return { ok, planWord: word, problem: ok ? undefined : (problems[0] ?? `${left?.groups} plan(s) / ${left?.rides} ride(s) still open`) }
+  return { ok, planWord: word, problem: ok ? undefined : (problems[0] ?? `${left?.groups} plan(s) / ${left?.rides} trip(s) still open`) }
 }
 
 // ─── OPS actions (ops API) — same code, same read-back, logged with the ops name ──
@@ -939,7 +939,7 @@ async function opsRide(ref: string): Promise<(Ride & { subscriber_id: string }) 
 
 export async function opsCancelRide(ref: string, chargeOne: boolean, by: string): Promise<OpsResult> {
   const r = await opsRide(ref)
-  if (!r) return { ok: false, error: 'ride not found' }
+  if (!r) return { ok: false, error: 'trip not found' }
   const id = await insertAction({ subscriber_id: r.subscriber_id, kind: 'ops_cancel_ride', group_ref: r.group_ref,
     booking_ids: [r.id], charge: chargeOne ? 1 : 0, status: 'running', created_by: `ops:${by}` })
   const c = await cancelRideWithCharge(r.id, { forceCharge: chargeOne ? 1 : 0 })
@@ -954,7 +954,7 @@ export async function opsCancelRide(ref: string, chargeOne: boolean, by: string)
   log('ops_cancel_ride', { action_id: id, ride: r.booking_ref, by, charge: chargeOne ? 1 : 0 }, ok)
   if (!ok) return { ok: false, error: c.ok ? `status after: ${back?.status}` : c.reason }
   if (c.ok && c.already) return { ok: true, message: 'already cancelled', action_id: id }
-  const text = `Your ride ${r.booking_ref ?? ''} on ${dayLabel(r.scheduled_for)} · ${timeLabel(r.scheduled_for)} is cancelled.${chargeOne ? ` It was 1 token.${await balanceLine(r.subscriber_id)}` : ''}`
+  const text = `Your trip ${r.booking_ref ?? ''} on ${dayLabel(r.scheduled_for)} · ${timeLabel(r.scheduled_for)} is cancelled.${chargeOne ? ` It was 1 token.${await balanceLine(r.subscriber_id)}` : ''}`
   const customer = await notifyCustomer(r.subscriber_id, text)
   return { ok: true, message: 'cancelled', action_id: id, customer }
 }
@@ -974,8 +974,8 @@ export async function opsCancelPlan(groupRef: string, by: string): Promise<OpsRe
 /** One ride to another driver. Customer: no message (sees the driver on the T-15 card). */
 export async function opsChangeDriver(ref: string, driverId: string, by: string): Promise<OpsResult> {
   const r = await opsRide(ref)
-  if (!r) return { ok: false, error: 'ride not found' }
-  if (!(OPEN as readonly string[]).includes(r.status)) return { ok: false, error: `ride is ${r.status}` }
+  if (!r) return { ok: false, error: 'trip not found' }
+  if (!(OPEN as readonly string[]).includes(r.status)) return { ok: false, error: `trip is ${r.status}` }
   if (!UUID_RE.test(driverId)) return { ok: false, error: 'driver_id must be the driver id' }
   const d = rowsOf(await db.execute(sql`select id from drivers where id = ${driverId}::uuid limit 1`))[0]
   if (!d) return { ok: false, error: 'driver not found' }
@@ -1003,7 +1003,7 @@ export async function opsChangeDriver(ref: string, driverId: string, by: string)
 /** Unpin: the planner may move this ride again (a driver ops placed is otherwise never moved). */
 export async function opsUnpin(ref: string, by: string): Promise<OpsResult> {
   const r = await opsRide(ref)
-  if (!r) return { ok: false, error: 'ride not found' }
+  if (!r) return { ok: false, error: 'trip not found' }
   const upd = rowsOf(await db.execute(sql`update bookings set plan_reason = 'kept', planned_at = now()
     where id = ${r.id}::uuid and plan_reason = 'ops' and status in ${OPEN_SQL} returning id`))
   if (!upd.length) {
@@ -1025,7 +1025,7 @@ export async function opsUnpinDay(day: string, by: string): Promise<OpsResult & 
       and scheduled_for >= ${day + 'T00:00:00+04:00'}::timestamptz and scheduled_for < ${day + 'T00:00:00+04:00'}::timestamptz + interval '1 day'
     returning id`))
   log('ops_unpin_day', { day, by, rides: upd.length })
-  return { ok: true, message: `${upd.length} ride(s) unpinned`, rides: upd.length }
+  return { ok: true, message: `${upd.length} trip(s) unpinned`, rides: upd.length }
 }
 
 /** Before "Auto-assign day": rides ops parked in Unassigned go back to the planner. */
@@ -1041,9 +1041,9 @@ export async function opsReleaseHolds(day: string): Promise<number> {
  *  No offers go out and the planner leaves it alone (same state as a ride ops were alerted about). */
 export async function opsHold(ref: string, by: string): Promise<OpsResult> {
   const r = await opsRide(ref)
-  if (!r) return { ok: false, error: 'ride not found' }
-  if (!(OPEN as readonly string[]).includes(r.status)) return { ok: false, error: `ride is ${r.status}` }
-  if (r.scheduled_for.getTime() <= Date.now()) return { ok: false, error: 'ride is in the past' }
+  if (!r) return { ok: false, error: 'trip not found' }
+  if (!(OPEN as readonly string[]).includes(r.status)) return { ok: false, error: `trip is ${r.status}` }
+  if (r.scheduled_for.getTime() <= Date.now()) return { ok: false, error: 'trip is in the past' }
   const old = r.driver_id
   const id = await insertAction({ subscriber_id: r.subscriber_id, kind: 'ops_hold', group_ref: r.group_ref, booking_ids: [r.id], status: 'running', created_by: `ops:${by}` })
   await db.execute(sql`update bookings set driver_id = null,
@@ -1057,7 +1057,7 @@ export async function opsHold(ref: string, by: string): Promise<OpsResult> {
   log('ops_hold', { action_id: id, ride: r.booking_ref, by, from: old }, !!ok)
   if (!ok) return { ok: false, error: 'driver not removed' }
   if (old) void pushTripCancelled({ driverId: old, bookingId: r.id, bookingRef: r.booking_ref ?? '', pickupAt: r.scheduled_for, groupRef: r.group_ref, moved: true }).catch(() => {})
-  return { ok: true, message: 'driver removed — ride is in Unassigned', action_id: id }
+  return { ok: true, message: 'driver removed — trip is in Unassigned', action_id: id }
 }
 
 /** Swap day: two drivers exchange all their open rides of one Dubai day (both sets pinned). */
@@ -1087,7 +1087,7 @@ export async function opsSwapDay(day: string, driverA: string, driverB: string, 
     onDriverAssigned(String(m.id))
   }
   log('ops_swap_day', { day, by, a: driverA, b: driverB, rides: moved.length })
-  return { ok: true, message: `${moved.length} ride(s) swapped`, rides: moved.length }
+  return { ok: true, message: `${moved.length} trip(s) swapped`, rides: moved.length }
 }
 
 /** The customer's main driver: future rides he has not confirmed yet move to the
@@ -1126,13 +1126,13 @@ export async function opsSetMainDriver(subscriberRef: string, driverId: string, 
     }
   }
   if (moved[0]) onDriverAssigned(String(moved[0].id))   // one "New routine for you" for the group
-  return { ok: true, message: `main driver set, ${moved.length} ride(s) moved`, action_id: id }
+  return { ok: true, message: `main driver set, ${moved.length} trip(s) moved`, action_id: id }
 }
 
 export async function opsChangeTime(ref: string, pickupIso: string, by: string, silent = false): Promise<OpsResult> {
   const r = await opsRide(ref)
-  if (!r) return { ok: false, error: 'ride not found' }
-  if (!(OPEN as readonly string[]).includes(r.status)) return { ok: false, error: `ride is ${r.status}` }
+  if (!r) return { ok: false, error: 'trip not found' }
+  if (!(OPEN as readonly string[]).includes(r.status)) return { ok: false, error: `trip is ${r.status}` }
   // The time must say its zone ("…T08:30:00+04:00" or "…Z"), never server-local.
   if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(String(pickupIso || '').trim())) return { ok: false, error: 'pickup_at must include the zone, e.g. 2026-11-02T08:30:00+04:00' }
   const t = new Date(pickupIso)
@@ -1140,7 +1140,7 @@ export async function opsChangeTime(ref: string, pickupIso: string, by: string, 
   if (r.group_ref) {
     const clash = rowsOf(await db.execute(sql`select 1 from bookings where group_ref = ${r.group_ref} and scheduled_for = ${t.toISOString()}::timestamptz
       and status in ${OPEN_SQL} and id <> ${r.id}::uuid limit 1`))[0]
-    if (clash) return { ok: false, error: 'this plan already has a ride at that time' }
+    if (clash) return { ok: false, error: 'this plan already has a trip at that time' }
   }
   const id = await insertAction({ subscriber_id: r.subscriber_id, kind: 'ops_time', group_ref: r.group_ref, booking_ids: [r.id], status: 'running', created_by: `ops:${by}` })
   try { await cancelRideCascade(r.id) } catch { /* the worker also checks the time */ }
@@ -1167,7 +1167,7 @@ export async function opsChangeTime(ref: string, pickupIso: string, by: string, 
     catch (e: any) { console.warn('[planActions] re-queue reminders failed:', e?.message) }
   }
   if (silent) return { ok: true, message: 'time changed', action_id: id }                       // DCM Customer slots: a ride the customer was never told about
-  const customer = await notifyCustomer(r.subscriber_id, `Your ride ${r.booking_ref ?? ''} on ${dayLabel(t)} is now ${timeLabel(t)}.`)
+  const customer = await notifyCustomer(r.subscriber_id, `Your trip ${r.booking_ref ?? ''} on ${dayLabel(t)} is now ${timeLabel(t)}.`)
   return { ok: true, message: 'time changed', action_id: id, customer }
 }
 
@@ -1264,7 +1264,7 @@ export async function opsAssignSlot(customer: string, days: string[], slot: stri
       else skip(day, String(m.error))
       continue
     }
-    if (sub.has_plan) { skip(day, 'he has a WhatsApp plan — new rides come from his plan'); continue }
+    if (sub.has_plan) { skip(day, 'he has a WhatsApp plan — new trips come from his plan'); continue }
     const pl = await loadPlaces()
     if (!pl.home || !pl.office) {
       await finishAction(id, 'failed', { error: 'no Home / Office saved', created, moved })
@@ -1323,7 +1323,7 @@ export async function opsRemoveSlot(customer: string, days: string[], block: str
   }
   log('ops_slot_remove', { customer, by, block, removed, skipped: skipped.length }, removed > 0 || !skipped.length)
   if (!removed && skipped.length) return { ok: false, error: skipped[0].replace(/^\d{4}-\d{2}-\d{2}: /, ''), removed, skipped, days: detail }
-  return { ok: true, message: removed ? `${removed} ride(s) removed` : 'no ride there', removed, skipped, days: detail }
+  return { ok: true, message: removed ? `${removed} trip(s) removed` : 'no trip there', removed, skipped, days: detail }
 }
 
 /** Ops no-show = exactly what the driver's "no-show" close does (status
@@ -1332,9 +1332,9 @@ export async function opsRemoveSlot(customer: string, days: string[], block: str
  *  for waiting; nothing if the driver came 15+ min late), once, under its lock. */
 export async function opsNoShow(ref: string, by: string): Promise<OpsResult> {
   const r = await opsRide(ref)
-  if (!r) return { ok: false, error: 'ride not found' }
-  if (![...OPEN, 'active'].includes(r.status)) return { ok: false, error: `ride is ${r.status}` }
-  if (r.scheduled_for.getTime() > Date.now() + 15 * 60 * 1000) return { ok: false, error: 'pickup time not reached yet — check the ride ref' }
+  if (!r) return { ok: false, error: 'trip not found' }
+  if (![...OPEN, 'active'].includes(r.status)) return { ok: false, error: `trip is ${r.status}` }
+  if (r.scheduled_for.getTime() > Date.now() + 15 * 60 * 1000) return { ok: false, error: 'pickup time not reached yet — check the trip ref' }
   const id = await insertAction({ subscriber_id: r.subscriber_id, kind: 'ops_no_show', group_ref: r.group_ref, booking_ids: [r.id], charge: 1, status: 'running', created_by: `ops:${by}` })
   // One transaction; the incident is written FIRST so the driver is never
   // pushed "cancelled by the customer" for it (push/events.ts reads it).
@@ -1349,12 +1349,12 @@ export async function opsNoShow(ref: string, by: string): Promise<OpsResult> {
         update bookings set status = 'cancelled', rides_deducted = '1.0'
         where id = ${r.id}::uuid and status = ${r.status}
         returning (arrived_at is not null and scheduled_for is not null and arrived_at > scheduled_for + interval '15 minutes') as late`))
-      if (!c.length) throw new Error('ride changed meanwhile')
+      if (!c.length) throw new Error('trip changed meanwhile')
       return c
     })
   } catch (e: any) {
     await finishAction(id, 'failed', { reason: e?.message })
-    return { ok: false, error: /changed meanwhile/.test(String(e?.message)) ? 'ride changed meanwhile' : 'no-show failed' }
+    return { ok: false, error: /changed meanwhile/.test(String(e?.message)) ? 'trip changed meanwhile' : 'no-show failed' }
   }
   try { await cancelRideCascade(r.id) } catch { /* non-fatal */ }
   const late = !!claimed[0]?.late
@@ -1375,7 +1375,7 @@ async function groupOf(groupRef: string): Promise<{ group_ref: string; subscribe
 export async function opsSkip(groupRef: string, from: string, to: string, part: Part, by: string, silent = false): Promise<OpsResult & { cancelled?: number }> {
   const g = await groupOf(groupRef)
   if (!g) return { ok: false, error: 'plan not found' }
-  if (g.group_type !== 'routine') return { ok: false, error: 'only commute plans (RS) can be skipped here — cancel schedule rides one by one' }
+  if (g.group_type !== 'routine') return { ok: false, error: 'only commute plans (RS) can be skipped here — cancel schedule trips one by one' }
   if (!isYmd(from) || !isYmd(to) || to < from) return { ok: false, error: 'from / to must be YYYY-MM-DD, from ≤ to' }
   if (daysBetween(from, to) > MAX_RANGE_DAYS) return { ok: false, error: `max ${MAX_RANGE_DAYS} days` }
   const rides = (await planRidesBetween(g.subscriber_id, from, to, part, true)).filter(r => r.group_ref === g.group_ref)
@@ -1387,7 +1387,7 @@ export async function opsSkip(groupRef: string, from: string, to: string, part: 
   const res = await runSkip(a, { free: true })
   if (!res.ok) return { ok: false, error: res.problem ?? 'skip failed' }
   if (!silent) { const sub = await subscriberById(g.subscriber_id); if (sub) await reportSkip(sub, a, res, true) }
-  return { ok: true, message: `${res.cancelled + res.futureSkipped} ride(s) skipped`, action_id: id, cancelled: res.cancelled + res.futureSkipped }
+  return { ok: true, message: `${res.cancelled + res.futureSkipped} trip(s) skipped`, action_id: id, cancelled: res.cancelled + res.futureSkipped }
 }
 
 export async function opsPause(groupRef: string, from: string, to: string, by: string): Promise<OpsResult> {
@@ -1449,7 +1449,7 @@ export async function opsResume(groupRef: string, by: string): Promise<OpsResult
   const id = await insertAction({ subscriber_id: g.subscriber_id, kind: 'ops_resume', group_ref: groupRef, status: 'done', created_by: `ops:${by}` })
   log('ops_resume', { action_id: id, group_ref: groupRef, by, days_back: back.length })
   const customer = await notifyCustomer(g.subscriber_id, `Your plan ${groupRef} is back ✅`)
-  return { ok: true, message: `resumed, ${back.length} ride slot(s) back`, action_id: id, customer }
+  return { ok: true, message: `resumed, ${back.length} trip slot(s) back`, action_id: id, customer }
 }
 
 export async function opsListRides(f: { date?: string; driver_id?: string; subscriber_id?: string }): Promise<any[]> {
@@ -1504,19 +1504,19 @@ export async function runPlanActionsCheck(): Promise<{ checked: number; bad: num
       and a.done_at > now() - interval '26 hours'`))
   const bad = done.filter((r: any) => Number(r.still_open) > 0)
   for (const b of bad) {
-    await sendOpsAlert('Skipped ride still open', b.group_ref ?? '-', `plan_actions ${b.id} (${b.kind}): ${b.still_open} ride(s) still open`)
+    await sendOpsAlert('Skipped trip still open', b.group_ref ?? '-', `plan_actions ${b.id} (${b.kind}): ${b.still_open} trip(s) still open`)
   }
   // A skipped slot that has an open ride again.
   const back = rowsOf(await db.execute(sql`
     select b.booking_ref from bookings b
     join schedule_occurrences o on o.group_ref = b.group_ref and o.pickup_at = b.scheduled_for and o.status = 'skipped'
     where b.status in ${OPEN_SQL} and b.scheduled_for > now() limit 20`))
-  if (back.length) await sendOpsAlert('Skipped ride is open again', back.map((o: any) => o.booking_ref).join(', '), 'check and cancel')
+  if (back.length) await sendOpsAlert('Skipped trip is open again', back.map((o: any) => o.booking_ref).join(', '), 'check and cancel')
   // Rides of a cancelled plan that are still open.
   const orphan = rowsOf(await db.execute(sql`
     select b.booking_ref from bookings b join schedule_groups g on g.group_ref = b.group_ref
     where g.status = 'cancelled' and b.status in ${OPEN_SQL} and b.scheduled_for > now() limit 20`))
-  if (orphan.length) await sendOpsAlert('Cancelled plan has open rides', orphan.map((o: any) => o.booking_ref).join(', '), 'check and cancel')
+  if (orphan.length) await sendOpsAlert('Cancelled plan has open trips', orphan.map((o: any) => o.booking_ref).join(', '), 'check and cancel')
   // Questions nobody answered → expired (keeps the table clean).
   await db.execute(sql`update plan_actions set status = 'expired', done_at = now()
     where status = 'quoted' and created_at < now() - make_interval(mins => ${QUOTE_TTL_MIN})`)
