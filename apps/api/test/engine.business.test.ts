@@ -73,3 +73,11 @@ describe('0.3 — what the Gozy AI knows about a company user, and the access ga
     expect(r?.reason).toBe('access:places')
   })
 })
+
+describe('0.3 fix — places outside the company list are searched, not asked', () => {
+  it('context tells the AI to search any other place by the user\'s words', async () => {
+    const { businessContextFor } = await import('../src/business/brainContext')
+    const ravi = (await pg`select id from users where whatsapp = '+971500000012'`)[0].id
+    expect((await businessContextFor(ravi))!).toMatch(/ANY OTHER PLACE[\s\S]*call resolve_addresses with the name EXACTLY as the user said it[\s\S]*Never ask for an exact address/)
+  })
+})
