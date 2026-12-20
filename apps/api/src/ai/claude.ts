@@ -1846,6 +1846,17 @@ Subscriber ID for all tool calls: ${sub?.id ?? 'unknown'}`
         // ── THE CARD TIME (AK, 14 Oct 2026) ─────────────────────────────────────
         // The AI already asked about the time this turn ("9pm has passed — tonight or
         // tomorrow?") → its question goes out; no card is forced over it (live 21:22).
+        // Gozy Business (20 Dec, live 17:55): the customer gave NO time in this message and the classifier says the
+        // time is unknown → never let the AI pick a time from older messages ("5 PM" from an earlier trip).
+        // Code asks one fixed question instead (PRD CH-02: one fixed question per missing part).
+        if (_bizContext && intent?.kind === 'single' && Array.isArray(intent.legs) && intent.legs.length
+            && intent.legs.every((l: any) => !l?.time || String(l.time).includes('UNKNOWN'))
+            && !codeTime(text || '', intent as any)) {
+          console.log('🎴 Card trigger — no pickup time given; asking for it (Business)')
+          trace.event({ stage: 'net', name: 'card_trigger_time_missing', payload: {} })
+          replyText = 'When should Driver pick you up? You can say "now" or a time, like "6:30 PM".'
+          throw new Error('__no_card_addresses_unresolved')
+        }
         if (timePastThisTurn) {
           console.log('🎴 Card trigger — the AI is asking about the time; no forced card')
           trace.event({ stage: 'net', name: 'card_trigger_time_question', payload: {} })
