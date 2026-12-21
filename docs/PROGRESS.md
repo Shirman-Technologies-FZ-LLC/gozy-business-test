@@ -78,3 +78,14 @@ run Gate 5 with an ANTHROPIC_API_KEY GitHub secret · Challenger review (agent h
 - 6 Dec: plan restructured product by product; team model + 0.14/0.15 added; AK switched to autonomous build.
 - 6 Dec: 1.6–1.17 built; 101 tests (trip journey: book, confirm, assign, driver card, tracking, arrived, waiting, complete, cancel, access).
 - 6 Dec: CI lockfile fixed (gates were red since 0.15); deploy now waits for the server + prints ECS report. 131 tests + 20 AI tests (need key).
+
+## Designs confirmed by AK, 21 Dec — build at their plan task (order unchanged)
+- In-trip buttons: as today (B2C), minus charge words. Driver card → arrived (I'm coming / Need 5 min) → started (Change address / Add stop / Remove stop) → complete card.
+- ASAP (task 1.6 + 1.8): yellow card shows NOW · ASAP. Confirm → no green card, Driver card straight away with system ETA ("Pickup in about N min").
+- Wait for me (task 1.13): button on the trip complete card next to ⭐ Rate your trip.
+  - Driver still there → "Driver will wait for you at <place> ✅" [🚗 Come pick me up][✖️ Cancel wait]. Cancel wait → "Wait cancelled ✅ Let us know whenever you need a car."
+  - Driver already left → "Driver has already left 🙏 Need a car now?" [🚗 Car now] → ASAP flow.
+  - Waiting charged to the company 0.5 token / 30 min; never shown to the user.
+- Come pick me up (task 1.12): Driver card with ETA at once, then "Where to next? Write the address or send a pin 📍" [↩️ Back to <last trip's pickup place>][🏢 Office][📍 Send location]. Send location → WhatsApp location-request message (native button opens the map). User can also just write an address or send a pin without tapping. If last pickup = base office, show only Office + Send location. After the place is chosen (button, address or pin) → yellow card NOW · ASAP (pickup = where Driver waited, drop-off = chosen place) with "Your next trip is ready 👆 Please kindly tap Confirm to book." [Confirm][Change][Cancel]. Confirm → "Next: going to <place> ✅" Cancel → "OK 👍 Tell me where to next." (Driver keeps coming). No answer by pickup → Driver asks in the car.
+- Finish card shows tokens (AK 21 Dec; replaces 0.5 option B "km only"): THIS TRIP <tokens> · <km>, COMPANY. Trip after a wait = its own trip (new REF): card lists Waiting <time> <tokens> + Trip <tokens>; trip 1 tokens stay on trip 1's card only.
+- Cancel wait text: "Wait cancelled ✅ Let us know whenever you need a car." 

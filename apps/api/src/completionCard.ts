@@ -42,7 +42,9 @@ export interface CompletionCardParams {
   balanceKm: string;      // km left, "283"
   expiryLabel?: string;   // "1 Sep 2026"
   lowBalance?: boolean;
-  company?: string;       // Gozy Business: company name → card shows THIS TRIP km + COMPANY (AK 20 Dec, option B)
+  company?: string;       // Gozy Business: company name → card shows THIS TRIP tokens · km + COMPANY (AK 21 Dec)
+  totalTokens?: string;   // Gozy Business: tokens of THIS trip (e.g. "2.5")
+  breakdown?: { label: string; value: string }[];   // e.g. Waiting 1 h 10 min · 1.5 tokens / Trip · 1 token
 }
 
 // ---- 360dialog: upload PNG -> media id ----
@@ -103,6 +105,8 @@ export async function sendCompletionCard(p: CompletionCardParams): Promise<void>
     lowBalance: p.company ? false : p.lowBalance,
     founding: p.company ? false : await isFounding(p.to),
     billedTo: p.company,
+    totalTokens: p.company ? p.totalTokens : undefined,
+    breakdown: p.company ? p.breakdown : undefined,
   };
   const png = renderBoardingPassPng(model);
   const mediaId = await uploadImage(png);

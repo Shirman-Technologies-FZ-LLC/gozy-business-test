@@ -33,7 +33,9 @@ export interface BoardingPassModel {
   gozyId?: string;          // Fix 1: the member's gozy ID next to REF
   lowBalance?: boolean;
   founding?: boolean;       // AK, 1 Nov 2026: gold FOUNDING MEMBER seal (founding members only)
-  billedTo?: string;        // Gozy Business (AK 20 Dec, option B): company name → stub shows THIS TRIP km + COMPANY; no tokens, balance, expiry or seal
+  billedTo?: string;        // Gozy Business: company name → stub shows THIS TRIP tokens · km + COMPANY; no balance, expiry or seal (AK 21 Dec)
+  totalTokens?: string;     // Gozy Business: tokens of this trip ("2.5")
+  breakdown?: { label: string; value: string }[];   // Gozy Business: up to 3 lines, e.g. Waiting 1 h 10 min · 1.5 tokens / Trip · 1 token
 }
 
 const H = 660;
@@ -92,6 +94,36 @@ export function buildBoardingPassSvg(m: BoardingPassModel): string {
   const n = (tok + km).length;                          // shrink so one line always fits
   const big = n <= 5 ? 76 : n <= 6 ? 68 : n <= 7 ? 62 : 56;
   const unit = Math.max(26, Math.round(big * 0.38));
+  if (biz && (m.breakdown?.length || m.totalTokens)) {
+    const tt = String(m.totalTokens ?? '')
+    const rows = (m.breakdown ?? []).slice(0, 3)
+    let st = `<rect x="${SPLIT}" y="0" width="${W - SPLIT}" height="${H}" fill="${C.white}"/>`
+      + label(96, 'THIS TRIP', C.greenDeep)
+      + `<text x="${sx}" y="${96 + 66}" font-family=${JSON.stringify(F.display)} font-weight="800" fill="${C.ink}">`
+      + `<tspan font-size="60" letter-spacing="-2">${esc(tt)}</tspan>`
+      + `<tspan font-family=${JSON.stringify(F.sans)} font-size="26" font-weight="700" dx="8" fill="${C.mut}">${Number(tt) <= 1 ? 'token' : 'tokens'}</tspan>`
+      + `<tspan font-family=${JSON.stringify(F.sans)} font-size="26" font-weight="700" dx="12" fill="${C.mutSoft}">·</tspan>`
+      + `<tspan font-size="60" dx="12" letter-spacing="-2">${esc(km)}</tspan>`
+      + `<tspan font-family=${JSON.stringify(F.sans)} font-size="26" font-weight="700" dx="8" fill="${C.mut}">km</tspan></text>`
+    rows.forEach((r, i) => {
+      const y = 232 + i * 44
+      st += `<text x="${sx}" y="${y}" font-family=${JSON.stringify(F.sans)} font-size="26" font-weight="500" fill="${C.mut}">${esc(r.label)}</text>`
+        + `<text x="${right}" y="${y}" text-anchor="end" font-family=${JSON.stringify(F.sans)} font-size="26" font-weight="700" fill="${C.ink2}">${esc(r.value)}</text>`
+    })
+    const ly = rows.length ? 232 + rows.length * 44 - 14 : 220
+    st += `<line x1="${sx}" y1="${ly}" x2="${right}" y2="${ly}" stroke="${C.greenLine}" stroke-width="2"/>`
+      + label(436, 'COMPANY', C.mutSoft)
+      + `<text x="${sx}" y="480" font-family=${JSON.stringify(F.sans)} font-size="32" font-weight="700" fill="${C.ink2}">${esc(trunc(m.billedTo!, 22))}</text>`
+    let bars2 = ''; let bx2 = sx
+    const bw2 = [3,7,2,8,4,3,6,2,5,3,7,4,2,8,3,5,2,6,3,7,4,2,5,3,8,2,6,3,4,7,2,5,3,6,2,7]
+    for (const w of bw2) { bars2 += `<rect x="${bx2}" y="566" width="${w}" height="40" fill="#20302A"/>`; bx2 += w + 6; if (bx2 > right) break }
+    return `<svg width="${W}" height="${H + ID_STRIP_H}" xmlns="http://www.w3.org/2000/svg">`
+      + `<g transform="translate(0,${ID_STRIP_H})">`
+      + `<rect width="${W}" height="${H}" fill="${C.white}"/>`
+      + left + st + bars2 + perf
+      + `<rect x="${SPLIT}" y="${H - STRIP_H}" width="${W - SPLIT}" height="${STRIP_H}" fill="${C.mint}"/>`
+      + `</g>` + idStripSvg(W, C.greenDeep, m.bookingRef, m.gozyId) + `</svg>`
+  }
   let stub = `<rect x="${SPLIT}" y="0" width="${W - SPLIT}" height="${H}" fill="${C.white}"/>`
     + label(118, biz ? 'THIS TRIP' : 'BALANCE', balColor)
     + `<text x="${sx}" y="${118 + 22 + big}" font-family=${JSON.stringify(F.display)} font-weight="800" fill="${C.ink}">`

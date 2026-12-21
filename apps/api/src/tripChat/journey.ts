@@ -1160,7 +1160,7 @@ async function sendConfirmCard(from: string, ch: Change, ride: Ride): Promise<vo
   if (ch.kind === 'address') {
     const t = ch.target_index ?? last
     const title = t === last ? 'New drop-off' : 'New stop'
-    const body = `${title}: *${row.name}*\n${row.address}\n\n${p?.gate_only ? GATE_FREE : charge > 0 ? CHANGE_HALF : CHANGE_FREE}${hint}`
+    const body = `${title}: *${row.name}*\n${row.address}${hint}`   // Gozy Business (AK 20–21 Dec): no charge lines
     await sendReplyButtons(from, body.slice(0, 1000), [
       { id: id.ok(ch.id), title: JBTN.confirm }, { id: id.retry(ch.id), title: JBTN.tryAgain }, { id: id.no(ch.id), title: JBTN.keepCurrent },
     ])
@@ -1173,7 +1173,7 @@ async function sendConfirmCard(from: string, ch: Change, ride: Ride): Promise<vo
     ? [...ahead.filter(i => i < k), k, ...ahead.filter(i => i >= k).map(i => i + 1), newRoute.length - 1]
     : []
   const routeTxt = ahead.length ? `Route: ${routeLine(newRoute, shownFrom)}` : `Then on to: *${cardName(wps[last])}*`
-  const body = `Add stop: *${row.name}*\n${row.address}\n${routeTxt}\n\n${STOP_HALF}${hint}`
+  const body = `Add stop: *${row.name}*\n${row.address}\n${routeTxt}${hint}`   // no charge line (AK 21 Dec)
   await sendReplyButtons(from, body.slice(0, 1000), [
     { id: id.ok(ch.id), title: JBTN.confirm }, { id: id.retry(ch.id), title: JBTN.tryAgain }, { id: id.no(ch.id), title: JBTN.cancel },
   ])

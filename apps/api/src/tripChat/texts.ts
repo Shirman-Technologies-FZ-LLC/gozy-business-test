@@ -70,11 +70,12 @@ export function waitLine(freeUntil: string | null, driverLate: boolean): string 
   return freeUntil ? `Free waiting until *${freeUntil}*` : ''          // AK 20 Nov: short ("07:55 AM")
 }
 /** AK 20 Nov (review 3.5): "Driver has arrived ✅ / Free waiting until *07:55 AM*" — the driver, car and plate are on the card above. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function arrivedText(wait = ''): string {
-  return `Driver has arrived ✅${wait ? '\n' + wait : ''}`
+  return 'Driver has arrived ✅'   // Gozy Business (AK 21 Dec): no waiting rule shown to the user
 }
 /** 24a-2 · D — driver tapped Start journey (locked by AK), with ✏️ Change address · ➕ Add stop. On-demand rides only. */
-export const RIDE_STARTED = '✅ Your trip has started, go easy habibi! Gozy is here if you need anything.'
+export const RIDE_STARTED = 'Your trip has started ✅\nGozy is here if you need anything.'   // AK 21 Dec
 /** Commute ride (AK 20 Nov, review 3.6): NO message — a 🚗 mark on the "Driver has arrived" message.
  *  Only when the mark cannot be put (no arrival message, or WhatsApp refuses it) this short line goes out. */
 export const RIDE_STARTED_MARK = '🚗'
@@ -141,7 +142,7 @@ export function stopDone(driverFirst: string, stopName: string, routeLine: strin
 export const WHICH_STOP_REMOVE  = 'Which stop should we remove?'
 export const REMOVE_FREE        = 'Removing a stop is free ✅'
 export function removeCard(name: string, address: string, routeAfter: string): string {
-  return `Remove stop: *${name}*?\n${address}\nRoute after: ${routeAfter}\n\n${REMOVE_FREE}`
+  return `Remove stop: *${name}*?\n${address}\nRoute after: ${routeAfter}`   // no charge line (AK 21 Dec)
 }
 export function stopRemoved(routeLine: string): string { return `✅ Stop removed.\nRoute now: ${routeLine}` }
 export const STOPS_KEPT         = 'No change 👍 Your stops stay as they are.'

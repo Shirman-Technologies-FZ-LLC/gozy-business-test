@@ -30,11 +30,14 @@ describe('0.5 Business cards', () => {
     expect(s).toContain('DRIVER:'); expect(s).toContain('Track Driver live')
     expect(s).not.toMatch(NEVER)
   })
-  it('complete: THIS TRIP km + COMPANY, no tokens / balance / expiry', () => {
-    const s = strip(buildBoardingPassSvg({ destination: 'Huawei Office', arrivedLabel: '5:58 PM', tripRides: '1 token', tripKm: '6 km',
-      balanceRides: '21', balanceKm: '283', expiryLabel: '1 Jan 2027', billedTo: 'ACME Trading', founding: true, bookingRef: 'A4821', gozyId: 'DC950-4668' } as any))
-    expect(s).toContain('TRIP COMPLETE'); expect(s).toContain('THIS TRIP'); expect(s).toContain('COMPANY'); expect(s).toContain('ACME Trading')
-    expect(s).not.toMatch(NEVER); expect(s).not.toContain('283'); expect(s).not.toContain('2027'); expect(s).not.toContain('FOUNDING')
+  it('complete: THIS TRIP tokens · km + COMPANY; waiting line; no balance / expiry / seal (AK 21 Dec)', () => {
+    const base = { destination: 'Huawei Office', arrivedLabel: '5:58 PM', tripRides: '1 token', tripKm: '6 km',
+      balanceRides: '21', balanceKm: '283', expiryLabel: '1 Jan 2027', billedTo: 'ACME Trading', founding: true, bookingRef: 'A4821', gozyId: 'DC950-4668' } as any
+    const one = strip(buildBoardingPassSvg({ ...base, totalTokens: '1' }))
+    expect(one).toContain('TRIP COMPLETE'); expect(one).toContain('THIS TRIP'); expect(one).toContain('>token<'); expect(one).toContain('ACME Trading')
+    expect(one).not.toContain('283'); expect(one).not.toContain('2027'); expect(one).not.toContain('FOUNDING'); expect(one).not.toMatch(/BALANCE|VALID UNTIL/)
+    const wait = strip(buildBoardingPassSvg({ ...base, totalTokens: '2.5', breakdown: [{ label: 'Waiting 1 h 10 min', value: '1.5 tokens' }, { label: 'Trip', value: '1 token' }] }))
+    expect(wait).toContain('2.5'); expect(wait).toContain('>tokens<'); expect(wait).toContain('Waiting 1 h 10 min'); expect(wait).toContain('1.5 tokens')
   })
   it('schedule: trips, no tokens', () => {
     const legs = [{ timeLabel: '08:30 AM', places: [{ kind: 'pickup', address: 'JLT' }, { kind: 'dropoff', address: 'Bay Square' }] },
@@ -57,5 +60,11 @@ describe('0.5 Business cards', () => {
     expect(t('routineButtons.ts')).toContain('const text = `Cancel the whole ${what} (${rides})?`')
     expect(t('routineButtons.ts')).not.toMatch(/Free cancellation|Nothing is charged|No charge/)
     expect(t('completionCard.ts')).toContain("'Your feedback helps us improve ⭐'")
+    // in-trip messages (AK 21 Dec): no charge or waiting lines, no old slogan
+    const tc = t('tripChat/texts.ts'), jn = t('tripChat/journey.ts')
+    expect(tc).toContain("return 'Driver has arrived ✅'")
+    expect(tc).toContain("export const RIDE_STARTED = 'Your trip has started ✅\\nGozy is here if you need anything.'")
+    expect(tc).not.toMatch(/\$\{REMOVE_FREE\}/)
+    expect(jn).not.toMatch(/\$\{STOP_HALF\}|CHANGE_HALF : CHANGE_FREE/)
   })
 })
