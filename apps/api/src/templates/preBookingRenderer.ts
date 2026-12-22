@@ -76,7 +76,7 @@ function render(m: PreBookingCardModel, rows: RowCalc[], width: number, minH = 0
 
   let banner = `<rect width="${width}" height="${BANNER_H}" fill="${C.amber}"/>`
     + `<g transform="translate(0,${ID_STRIP_H})">`
-    + `<text x="${PAD}" y="91" font-family=${JSON.stringify(F.mono)} font-size="39" font-weight="700" letter-spacing="3" fill="${C.white}">${esc((m.header.label || 'Confirm your ride').toUpperCase())}</text>`;
+    + `<text x="${PAD}" y="91" font-family=${JSON.stringify(F.mono)} font-size="39" font-weight="700" letter-spacing="3" fill="${C.white}">${esc((m.header.label || 'Confirm your trip').toUpperCase())}</text>`;
   let timeX = PAD;
   if (day) {
     const pillW = day.length * 22 + 62;

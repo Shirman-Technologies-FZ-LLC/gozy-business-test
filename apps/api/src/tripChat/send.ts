@@ -56,6 +56,13 @@ export async function sendReplyButtons(to: string, body: string, buttons: ReplyB
   } }, 'reply_buttons')
 }
 
+/** WhatsApp's own "📍 Send location" button under a text (opens the map on the phone). Gozy Business, AK 21 Dec. */
+export async function sendLocationRequest(to: string, body: string): Promise<string | null> {
+  return post({ ...base(to), type: 'interactive', interactive: {
+    type: 'location_request_message', body: { text: body }, action: { name: 'send_location' },
+  } }, 'location_request')
+}
+
 /** One emoji mark on one of OUR messages (the same call as the check-in card's ✅). An empty emoji removes it. */
 export async function sendReaction(to: string, messageId: string, emoji: string): Promise<void> {
   await post({ ...base(to), type: 'reaction', reaction: { message_id: messageId, emoji } }, 'reaction')

@@ -7,6 +7,7 @@ import { buildConfirmedCardSvg } from '../src/templates/confirmedCardRenderer'
 import { buildArrivalCardSvg } from '../src/templates/arrivalCardRenderer'
 import { buildBoardingPassSvg } from '../src/templates/boardingPassRenderer'
 import { buildRoutineCardSvg } from '../src/templates/routineCardRenderer'
+import { TRIP_BTN, backToButton, waitTokens, waitLine, tripLine, tokenWords, etaBody, nextGoing, WAIT_CANCELLED, isAsap, ASAP_LABEL } from '../src/business/tripTexts'
 
 const SRC = join(__dirname, '../src')
 const rows = [{ label: 'Pickup', address: 'Dubai Mall' }, { label: 'Drop-off', address: 'Bay Square' }] as any
@@ -66,5 +67,25 @@ describe('0.5 Business cards', () => {
     expect(tc).toContain("export const RIDE_STARTED = 'Your trip has started ✅\\nGozy is here if you need anything.'")
     expect(tc).not.toMatch(/\$\{REMOVE_FREE\}/)
     expect(jn).not.toMatch(/\$\{STOP_HALF\}|CHANGE_HALF : CHANGE_FREE/)
+  })
+
+  it('ASAP yellow card: NOW · ASAP when pickup is within 5 min (AK 21 Dec)', () => {
+    const now = Date.now()
+    expect(isAsap(new Date(now + 60_000), now)).toBe(true)
+    expect(isAsap(new Date(now + 30 * 60_000), now)).toBe(false)
+    const s = strip(buildCardSvg({ header: { label: 'Confirm your trip', timeEmoji: '', timeText: ASAP_LABEL }, gozyId: 'DC950-4668', rows, buttons: [] } as any))
+    expect(s).toContain('>NOW<'); expect(s).toContain('>ASAP<'); expect(s).toContain('CONFIRM YOUR TRIP')
+  })
+  it('new trip texts and buttons (AK 21 Dec)', () => {
+    const units = (t: string) => t.length                       // JS length = UTF-16 units, WhatsApp limit 20
+    for (const t of Object.values(TRIP_BTN)) expect(units(t)).toBeLessThanOrEqual(20)
+    expect(units(backToButton('Dubai International Financial Centre'))).toBeLessThanOrEqual(20)
+    expect(backToButton('Home')).toBe('↩️ Back to Home'); expect(backToButton('Dubai Mall')).toBe('↩️ Dubai Mall')
+    expect(waitTokens(70)).toBe(1.5); expect(waitTokens(30)).toBe(0.5); expect(waitTokens(31)).toBe(1); expect(waitTokens(0)).toBe(0)
+    expect(waitLine(70, 1.5)).toEqual({ label: 'Waiting 1 h 10 min', value: '1.5 tokens' })
+    expect(tripLine(1)).toEqual({ label: 'Trip', value: '1 token' }); expect(tokenWords(0.5)).toBe('0.5 token')
+    expect(etaBody(8, 'Dubai Mall', 'Dubai Mall → Huawei Office')).toBe('Driver is on the way 🚗\nPickup in about *8 min* · Dubai Mall → Huawei Office 📍')
+    expect(nextGoing('Bay Avenue')).toBe('Next: going to *Bay Avenue* ✅')
+    expect(WAIT_CANCELLED).toBe('Wait cancelled ✅ Let us know whenever you need a car.')
   })
 })

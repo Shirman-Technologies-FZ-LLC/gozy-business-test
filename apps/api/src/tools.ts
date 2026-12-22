@@ -1,3 +1,4 @@
+import { isAsap, ASAP_LABEL } from './business/tripTexts'
 import { db } from '@gozy/db'
 import { isCompanyUser } from './business/engineRecord'                 // Gozy Business 0.2
 import { businessAccessBlock } from './business/accessGate'               // Gozy Business 0.3
@@ -1190,7 +1191,8 @@ export async function sendYellowCard(x: {
   waypoints: ReturnType<typeof waypointsFromCache>; scheduledFor: Date; ridesDeclared: number; stopCount: number;
   bodyHint?: string;
 }): Promise<{ pendingId: string; whenLabel: string } | { error: string }> {
-  const whenLabel = formatDubaiWhenLabel(x.scheduledFor)
+  // Gozy Business (AK 21 Dec): a car "now" shows NOW · ASAP on the yellow card, not a clock time.
+  const whenLabel = isAsap(x.scheduledFor) ? ASAP_LABEL : formatDubaiWhenLabel(x.scheduledFor)
   const { renderPreBookingCard } = await import('./templates/preBookingCard')
   let model
   try {
